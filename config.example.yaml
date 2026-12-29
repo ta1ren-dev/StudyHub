@@ -1,0 +1,49 @@
+# ==============================================================================
+# StudyHub — User settings template (config.example.yaml)
+# Copy this file to config.yaml and adjust for your university & preferences.
+# Secrets (tokens, passwords, chat IDs) MUST stay in .env, never here.
+# ==============================================================================
+
+timezone: "Europe/Moscow"
+
+moodle:
+  base_url: "https://moodle.example.edu"
+  service: "moodle_mobile_app"
+  poll_interval_minutes: 15
+  # Optional friendly aliases -> exact Moodle course names or IDs
+  course_aliases: {}
+
+schedule:
+  source: "uni_web"
+  api_url: "https://schedule.example.edu/api/schedule"
+  group_id: "YOUR_GROUP_ID"
+  horizon_days: 14          # 14–30 days for output/schedule_agent.json
+  optional_blocks_time: false  # false = optional classes do not block agent time
+
+monitor:
+  morning_digest_time: "07:30"
+  # Layer 1 instant keyword alerts (0 LLM tokens)
+  urgent_keywords:
+    - "отмен"
+    - "перенос"
+    - "срочно"
+    - "дедлайн"
+    - "экзамен"
+    - "зачет"
+    - "аудитор"
+
+notifiers:
+  telegram:
+    enabled: true
+  win_toast:
+    enabled: true
+
+llm:
+  enabled: true
+  provider: "cli"           # "cli" or "mock"
+  cli_command: "agy -p"     # Supported examples: "agy -p", "claude -p", "codex exec"
+  timeout_seconds: 120
+
+bundler:
+  manifest_preview_lines: 20
+  max_bundle_chars: 400000

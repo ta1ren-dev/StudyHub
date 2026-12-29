@@ -1,0 +1,1 @@
+Read and strictly follow AGENTS.md for all rules, architecture, and constraints in this repository.

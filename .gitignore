@@ -1,0 +1,49 @@
+# Secrets & local configuration (keep *.example.* templates in repo)
+.env
+.env.*
+!.env.example
+config.yaml
+config.local.yaml
+
+# StudyHub runtime data & generated outputs
+# Using state/* instead of state/ so *.example.* templates (per AGENTS.md) remain trackable
+state/*
+!state/*.example.*
+courses/
+output/
+plan.json
+*.plan.json
+*.sqlite
+*.sqlite3
+*.db
+scripts/*.local.ps1
+scripts/*.xml
+docs/*_raw.json
+docs/*.local.json
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs & atomic write temp files
+*.log
+*.tmp
+
+# OS & IDE artifacts
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/

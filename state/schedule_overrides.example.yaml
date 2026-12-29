@@ -1,0 +1,24 @@
+# ==============================================================================
+# StudyHub — Schedule overrides template (state/schedule_overrides.example.yaml)
+# Copy to state/schedule_overrides.yaml and customize.
+#
+# Safety ("PE Trap" prevention):
+#   Every recurring rule MUST include `match_subject` (substring/regex anchor).
+#   If the university replaces the class in that slot with another subject,
+#   the rule is automatically deactivated and a high-priority warning is sent.
+# ==============================================================================
+
+recurring_rules:
+  - id: "pe-tuesday-skip"
+    weekday: "tuesday"                    # monday .. sunday
+    start_time: "09:00"                   # HH:MM slot anchor (optional)
+    match_subject: "Физическая культура"  # REQUIRED substring/regex anchor
+    status: "skip"                        # mandatory | normal | optional | skip
+    valid_until: "2027-05-31"             # Optional YYYY-MM-DD expiry
+    note: "Пример: хожу на секцию в другое время"
+
+queue:
+  - date: "2027-02-15"                    # YYYY-MM-DD (auto-ignored after date passes)
+    match_subject: "Математический анализ"
+    status: "optional"                    # mandatory | normal | optional | skip
+    note: "Пример: перенос или необязательное занятие"

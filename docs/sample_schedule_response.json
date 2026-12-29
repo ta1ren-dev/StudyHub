@@ -1,0 +1,888 @@
+{
+    "grid": [
+        {
+            "date": "2026-12-07",
+            "lessons": [
+                {
+                    "type": "EMPTY",
+                    "starts": 6300,
+                    "ends": 12000,
+                    "lessonNumber": 1
+                },
+                {
+                    "type": "LESSON",
+                    "id": "8d433398-4cae-4852-a0a4-ad11990ef6d7",
+                    "title": "Иностранный язык (Английский язык)",
+                    "lessonType": "SEMINAR",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (а)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "cbe286d2-51f6-11ed-8170-005056bc2da6",
+                        "fullName": "Кока Анастасия Олеговна"
+                    },
+                    "audience": {
+                        "id": "cb3a1aa4-c009-11ea-8117-005056bc52bb",
+                        "name": "116 (2) Учебная аудитория",
+                        "shortName": "116 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "LESSON",
+                    "id": "cbb73713-3b34-403c-b1bd-0e1055135868",
+                    "title": "Иностранный язык (Английский язык)",
+                    "lessonType": "SEMINAR",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (б4)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "c072dabf-520d-11ed-8170-005056bc2da6",
+                        "fullName": "Шарапова Ирина Вячеславовна"
+                    },
+                    "audience": {
+                        "id": "2609d167-c01e-11ea-8117-005056bc52bb",
+                        "name": "419а (2) Учебная аудитория ",
+                        "shortName": "419а (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "LESSON",
+                    "id": "f9f9f64e-9620-47ac-8e68-fb955ebbba38",
+                    "title": "Объектно-ориентированное программирование",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (б)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "212c71d5-51fa-11ed-8170-005056bc2da6",
+                        "fullName": "Пестов Евгений Владимирович"
+                    },
+                    "audience": {
+                        "id": "ee9d6596-c00d-11ea-8117-005056bc52bb",
+                        "name": "210 (2) Компьютерный класс",
+                        "shortName": "210 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 3,
+                    "starts": 19500,
+                    "ends": 25200
+                },
+                {
+                    "type": "LESSON",
+                    "id": "ea1db1b8-fb51-48ab-be47-99e422f5d4e9",
+                    "title": "Объектно-ориентированное программирование",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (а)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "47696774-51e1-11ed-8170-005056bc2da6",
+                        "fullName": "Прокудина Юлия Андреевна"
+                    },
+                    "audience": {
+                        "id": "24406d1e-c008-11ea-8117-005056bc52bb",
+                        "name": "103 (2) Компьютерный класс",
+                        "shortName": "103 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 4,
+                    "starts": 27900,
+                    "ends": 33600
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 34500,
+                    "ends": 40200,
+                    "lessonNumber": 5
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 41100,
+                    "ends": 46800,
+                    "lessonNumber": 6
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        },
+        {
+            "date": "2026-12-08",
+            "lessons": [
+                {
+                    "type": "LESSON",
+                    "id": "149a9597-d117-402c-be1a-516c826921f5",
+                    "title": "Базы данных",
+                    "lessonType": "LECTURE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "d21ce41f-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Бабанов Алексей Михайлович"
+                    },
+                    "audience": {
+                        "id": "644541d8-c008-11ea-8117-005056bc52bb",
+                        "name": "104 (2) Учебная аудитория",
+                        "shortName": "104 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 1,
+                    "starts": 6300,
+                    "ends": 12000
+                },
+                {
+                    "type": "LESSON",
+                    "id": "f6e0dc85-82e6-4db5-a14f-d5ad688c0586",
+                    "title": "Элективные дисциплины по физической культуре и спорту",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (Ф)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "3ec6c796-529b-11ed-8170-005056bc2da6",
+                        "fullName": "Иноземцева Татьяна Андреевна"
+                    },
+                    "audience": {
+                        "id": "788c9741-6701-11ed-8145-005056bc52bb",
+                        "name": "Спортивный зал 93 (14)",
+                        "shortName": null,
+                        "building": {
+                            "id": "594fc0f2-f4d4-11eb-8132-005056bc52bb",
+                            "name": "14 корпус",
+                            "address": "пр. Ленина, 36к12",
+                            "latitude": 56.46817,
+                            "longitude": 84.946389
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 19500,
+                    "ends": 25200,
+                    "lessonNumber": 3
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 27900,
+                    "ends": 33600,
+                    "lessonNumber": 4
+                },
+                {
+                    "type": "LESSON",
+                    "id": "9981b014-a2a8-4393-9594-d63d9aa30078",
+                    "title": "Дифференциальные и разностные уравнения",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "3c26383b-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Поддубный Василий Васильевич"
+                    },
+                    "audience": {
+                        "id": null,
+                        "name": "Онлайн",
+                        "shortName": null,
+                        "building": null
+                    },
+                    "lessonNumber": 5,
+                    "starts": 34500,
+                    "ends": 40200
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 41100,
+                    "ends": 46800,
+                    "lessonNumber": 6
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        },
+        {
+            "date": "2026-12-09",
+            "lessons": [
+                {
+                    "type": "LESSON",
+                    "id": "824c73e5-02f5-43c7-8710-c1e00960d09d",
+                    "title": "Объектно-ориентированное программирование",
+                    "lessonType": "LECTURE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "78635ba5-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Пахомова Елена Григорьевна"
+                    },
+                    "audience": {
+                        "id": "63cf5aac-c014-11ea-8117-005056bc52bb",
+                        "name": "302 (2) Учебная аудитория",
+                        "shortName": "302 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 1,
+                    "starts": 6300,
+                    "ends": 12000
+                },
+                {
+                    "type": "LESSON",
+                    "id": "d551f59b-527c-42fe-995f-f59b2f88b036",
+                    "title": "Вычислительная математика",
+                    "lessonType": "LECTURE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "ea05204e-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Романович Ольга Владимировна"
+                    },
+                    "audience": {
+                        "id": "594dc827-c01d-11ea-8117-005056bc52bb",
+                        "name": "402 (2) Учебная аудитория",
+                        "shortName": "402 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "LESSON",
+                    "id": "88833278-cc4c-416d-8ed8-88db77ce844e",
+                    "title": "Экономика",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "6f5c7a67-5140-11ed-8170-005056bc2da6",
+                        "fullName": "Фролова Елена Александровна"
+                    },
+                    "audience": {
+                        "id": "eb223958-c00a-11ea-8117-005056bc52bb",
+                        "name": "123 (2) Учебная аудитория",
+                        "shortName": "123 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 3,
+                    "starts": 19500,
+                    "ends": 25200
+                },
+                {
+                    "type": "LESSON",
+                    "id": "65e0203f-77a1-42c0-8b76-616add474c74",
+                    "title": "Математический анализ",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "42f3d47c-e8b3-11ed-8177-005056bc2da6",
+                        "fullName": "Шкленник Мария Александровна"
+                    },
+                    "audience": {
+                        "id": "57b8f926-c00a-11ea-8117-005056bc52bb",
+                        "name": "121 (2) Учебная аудитория",
+                        "shortName": "121 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 4,
+                    "starts": 27900,
+                    "ends": 33600
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 34500,
+                    "ends": 40200,
+                    "lessonNumber": 5
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 41100,
+                    "ends": 46800,
+                    "lessonNumber": 6
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        },
+        {
+            "date": "2026-12-10",
+            "lessons": [
+                {
+                    "type": "LESSON",
+                    "id": "604f3dc0-0541-4b21-933e-02889e6d38a2",
+                    "title": "Иностранный язык (Английский язык)",
+                    "lessonType": "SEMINAR",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (а)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "cbe286d2-51f6-11ed-8170-005056bc2da6",
+                        "fullName": "Кока Анастасия Олеговна"
+                    },
+                    "audience": {
+                        "id": "cb3a1aa4-c009-11ea-8117-005056bc52bb",
+                        "name": "116 (2) Учебная аудитория",
+                        "shortName": "116 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 1,
+                    "starts": 6300,
+                    "ends": 12000
+                },
+                {
+                    "type": "LESSON",
+                    "id": "2d9ce169-5095-479e-b08b-28951ea92480",
+                    "title": "Элективные дисциплины по физической культуре и спорту",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (Ф)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "3ec6c796-529b-11ed-8170-005056bc2da6",
+                        "fullName": "Иноземцева Татьяна Андреевна"
+                    },
+                    "audience": {
+                        "id": "788c9741-6701-11ed-8145-005056bc52bb",
+                        "name": "Спортивный зал 93 (14)",
+                        "shortName": null,
+                        "building": {
+                            "id": "594fc0f2-f4d4-11eb-8132-005056bc52bb",
+                            "name": "14 корпус",
+                            "address": "пр. Ленина, 36к12",
+                            "latitude": 56.46817,
+                            "longitude": 84.946389
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "LESSON",
+                    "id": "17eebf66-4025-4eae-b21d-c7857519d004",
+                    "title": "Математический анализ",
+                    "lessonType": "LECTURE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "3035b1cf-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Даммер Диана Дамировна"
+                    },
+                    "audience": {
+                        "id": "594dc827-c01d-11ea-8117-005056bc52bb",
+                        "name": "402 (2) Учебная аудитория",
+                        "shortName": "402 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 3,
+                    "starts": 19500,
+                    "ends": 25200
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 27900,
+                    "ends": 33600,
+                    "lessonNumber": 4
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 34500,
+                    "ends": 40200,
+                    "lessonNumber": 5
+                },
+                {
+                    "type": "LESSON",
+                    "id": "e3b0960a-3898-4ae2-a400-95e375a0c420",
+                    "title": "Теория систем и системный анализ",
+                    "lessonType": "LECTURE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "a27ff619-5153-11ed-8170-005056bc2da6",
+                        "fullName": "Тарасенко Владимир Феликсович"
+                    },
+                    "audience": {
+                        "id": null,
+                        "name": "Онлайн",
+                        "shortName": null,
+                        "building": null
+                    },
+                    "lessonNumber": 6,
+                    "starts": 41100,
+                    "ends": 46800
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        },
+        {
+            "date": "2026-12-11",
+            "lessons": [
+                {
+                    "type": "EMPTY",
+                    "starts": 6300,
+                    "ends": 12000,
+                    "lessonNumber": 1
+                },
+                {
+                    "type": "LESSON",
+                    "id": "ec1ac49a-e6ec-49af-8528-71d016c216db",
+                    "title": "Иностранный язык (Английский язык)",
+                    "lessonType": "SEMINAR",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (б4)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "c072dabf-520d-11ed-8170-005056bc2da6",
+                        "fullName": "Шарапова Ирина Вячеславовна"
+                    },
+                    "audience": {
+                        "id": "2609d167-c01e-11ea-8117-005056bc52bb",
+                        "name": "419а (2) Учебная аудитория ",
+                        "shortName": "419а (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "LESSON",
+                    "id": "6af97c86-a596-4063-9d91-df517ab08965",
+                    "title": "Базы данных",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (а)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "2f563de1-51e1-11ed-8170-005056bc2da6",
+                        "fullName": "Салимзянова Дарья Дмитриевна"
+                    },
+                    "audience": {
+                        "id": "465e3398-c008-11ea-8117-005056bc52bb",
+                        "name": "103б (2) Компьютерный класс",
+                        "shortName": "103б (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 3,
+                    "starts": 19500,
+                    "ends": 25200
+                },
+                {
+                    "type": "LESSON",
+                    "id": "e18d6376-ab0a-4e63-ba0d-63324f2c43a4",
+                    "title": "Базы данных",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (б)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "91228f62-51f9-11ed-8170-005056bc2da6",
+                        "fullName": "Корсун Александр Викторович"
+                    },
+                    "audience": {
+                        "id": "36dc37d3-c008-11ea-8117-005056bc52bb",
+                        "name": "103а (2) Компьютерный класс",
+                        "shortName": "103а (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 3,
+                    "starts": 19500,
+                    "ends": 25200
+                },
+                {
+                    "type": "LESSON",
+                    "id": "b8297ac3-66ee-48da-9dab-7cbc11f1229f",
+                    "title": "Вычислительная математика",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (а)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "ea05204e-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Романович Ольга Владимировна"
+                    },
+                    "audience": {
+                        "id": "46a499b3-c00d-11ea-8117-005056bc52bb",
+                        "name": "204 (2) Компьютерный класс",
+                        "shortName": "204 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 4,
+                    "starts": 27900,
+                    "ends": 33600
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 34500,
+                    "ends": 40200,
+                    "lessonNumber": 5
+                },
+                {
+                    "type": "LESSON",
+                    "id": "78c99743-da9f-45fe-bf76-f233a3f6adb6",
+                    "title": "Вычислительная математика",
+                    "lessonType": "LABORATORY",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501 (б)",
+                            "isSubgroup": true,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "125780fc-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Буркатовская Юлия Борисовна"
+                    },
+                    "audience": {
+                        "id": null,
+                        "name": "Онлайн",
+                        "shortName": null,
+                        "building": null
+                    },
+                    "lessonNumber": 6,
+                    "starts": 41100,
+                    "ends": 46800
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        },
+        {
+            "date": "2026-12-12",
+            "lessons": [
+                {
+                    "type": "LESSON",
+                    "id": "5c42ab90-69dc-46ad-9856-551e36e83d18",
+                    "title": "Математический анализ",
+                    "lessonType": "PRACTICE",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "42f3d47c-e8b3-11ed-8177-005056bc2da6",
+                        "fullName": "Шкленник Мария Александровна"
+                    },
+                    "audience": {
+                        "id": "2d9c6104-c00e-11ea-8117-005056bc52bb",
+                        "name": "212б (2) Учебная аудитория ",
+                        "shortName": "212б (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 1,
+                    "starts": 6300,
+                    "ends": 12000
+                },
+                {
+                    "type": "LESSON",
+                    "id": "c233b65d-8b8b-4d47-8535-706015328466",
+                    "title": "Предпринимательство",
+                    "lessonType": "SEMINAR",
+                    "groups": [
+                        {
+                            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+                            "name": "932501",
+                            "isSubgroup": false,
+                            "facultyId": "3d973de1-9bbc-11e7-813b-005056bc249c"
+                        }
+                    ],
+                    "professor": {
+                        "id": "f60b2d1f-5151-11ed-8170-005056bc2da6",
+                        "fullName": "Шалыгин Александр Иванович"
+                    },
+                    "audience": {
+                        "id": "349a7306-c005-11ea-8117-005056bc52bb",
+                        "name": "027 (2) Учебная аудитория",
+                        "shortName": "027 (2)",
+                        "building": {
+                            "id": "4761a634-bffd-11ea-8117-005056bc52bb",
+                            "name": "2 корпус",
+                            "address": "пр. Ленина, 36к2",
+                            "latitude": 56.46865105233865,
+                            "longitude": 84.94516758526417
+                        }
+                    },
+                    "lessonNumber": 2,
+                    "starts": 12900,
+                    "ends": 18600
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 19500,
+                    "ends": 25200,
+                    "lessonNumber": 3
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 27900,
+                    "ends": 33600,
+                    "lessonNumber": 4
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 34500,
+                    "ends": 40200,
+                    "lessonNumber": 5
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 41100,
+                    "ends": 46800,
+                    "lessonNumber": 6
+                },
+                {
+                    "type": "EMPTY",
+                    "starts": 47700,
+                    "ends": 53400,
+                    "lessonNumber": 7
+                }
+            ]
+        }
+    ],
+    "groups": [
+        {
+            "id": "700fdf13-3b8c-11f0-9dca-6cb3110a6d8e",
+            "faculty": {
+                "id": "3d973de1-9bbc-11e7-813b-005056bc249c",
+                "name": "Институт прикладной математики и компьютерных наук"
+            },
+            "name": "932501",
+            "isSubgroup": false
+        }
+    ],
+    "professors": [],
+    "audiences": [],
+    "hash": "c51ae5a7227b78a7b09cb4bdb836135b66079491ef02459a810cb4b431b6f8b4"
+}
