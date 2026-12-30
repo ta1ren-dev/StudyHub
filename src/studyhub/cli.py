@@ -91,7 +91,7 @@ def _load_bundle_or_exit(config: Path | None, env: Path | None) -> SettingsBundl
 
 app = typer.Typer(
     name="studyhub",
-    help="StudyHub — local, zero-token-first study automation toolkit for Windows 10.",
+    help="StudyHub — local, zero-token-first study automation toolkit (Windows, Linux, macOS).",
     no_args_is_help=True,
 )
 config_app = typer.Typer(help="Validate configuration and local environment.")
@@ -687,7 +687,7 @@ def fetch_cmd(
             resolved = client.resolve_course(
                 course,
                 course_aliases=mcfg.course_aliases,
-                active_only=not all_courses,
+                active_only=False if all_courses else mcfg.active_only,
             )
             result = sync_course(
                 client,
@@ -834,7 +834,7 @@ def monitor_test_notify(
     config: Path | None = typer.Option(None, "--config", help="Path to config.yaml"),
     env: Path | None = typer.Option(None, "--env", help="Path to .env"),
 ) -> None:
-    """Send a single test notification to enabled Telegram and Windows 10 Toast notifiers."""
+    """Send a single test notification to enabled Telegram and OS desktop notifiers."""
     bundle = _load_bundle_or_exit(config, env)
     notifiers = build_notifiers(bundle, ignore_quiet_hours=True)
     if not notifiers:
@@ -843,7 +843,7 @@ def monitor_test_notify(
     msg = NotificationMessage(
         title="Тест уведомлений StudyHub",
         body=(
-            "Проверка доставки в Telegram (HTML) и Windows 10 Toast. "
+            "Проверка доставки в Telegram (HTML) и системные уведомления ОС. "
             "Всё работает <ok> & без сбоев!"
         ),
         severity="info",
@@ -1582,7 +1582,27 @@ def ui_cmd(
         None, "--root", help="Optional StudyHub workspace root (default: current directory)"
     ),
 ) -> None:
-    """Launch the native Windows desktop GUI (customtkinter, dark theme, 0 tokens)."""
-    from studyhub.ui.app import launch_ui
+    """Launch the cross-platform desktop GUI (customtkinter, dark theme, 0 tokens)."""
+    from studyhub.ui.helpers import format_missing_tkinter_message
+
+    try:
+        import tkinter as tk
+    except (ImportError, ModuleNotFoundError) as exc:
+        typer.secho(format_missing_tkinter_message(), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    if sys.platform == "darwin" and float(getattr(tk, "TkVersion", 0.0)) < 8.6:
+        typer.secho(
+            format_missing_tkinter_message("darwin", tk_version=float(tk.TkVersion)),
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    try:
+        from studyhub.ui.app import launch_ui
+    except (ImportError, ModuleNotFoundError) as exc:
+        typer.secho(format_missing_tkinter_message(), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
 
     launch_ui(root_dir=root)

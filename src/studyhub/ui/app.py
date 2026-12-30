@@ -1,10 +1,11 @@
-"""Native Windows desktop GUI for StudyHub (`customtkinter`, dark theme, 7 clean tabs)."""
+"""Cross-platform desktop GUI for StudyHub (`customtkinter`, dark theme, 7 clean tabs)."""
 
 from __future__ import annotations
 
 import contextlib
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -25,7 +26,12 @@ from studyhub.config import (
 )
 from studyhub.deadlines import add_custom_deadline
 from studyhub.logging_setup import redact_text, register_secrets
-from studyhub.monitor.state import load_monitor_state, save_monitor_state
+from studyhub.monitor.state import (
+    MonitorLock,
+    MonitorLockError,
+    load_monitor_state,
+    save_monitor_state,
+)
 from studyhub.moodle import MoodleClient, MoodleCourse
 from studyhub.schedule import (
     ScheduleFetchError,
@@ -37,6 +43,11 @@ from studyhub.schedule import (
     set_pe_semester_offset,
     sync_schedule,
 )
+from studyhub.scheduler import (
+    get_scheduler_display_name,
+    install_background_tasks,
+    uninstall_background_tasks,
+)
 from studyhub.ui.helpers import (
     LLM_PRESETS,
     DiagnosticItem,
@@ -45,11 +56,13 @@ from studyhub.ui.helpers import (
     detect_available_llm_clis,
     detect_telegram_chat_id,
     ensure_onboarding_files,
+    format_missing_tkinter_message,
     is_background_tasks_active,
     match_llm_preset,
     merge_write_env_file,
     read_env_file,
     reset_for_new_semester,
+    resolve_clipboard_action,
     run_diagnostics,
     run_hidden_command,
     save_app_config,
@@ -95,7 +108,7 @@ def _set_entry(entry: ctk.CTkEntry, value: Any) -> None:
 
 
 class StudyHubApp(ctk.CTk):
-    """Main 7-tab StudyHub control panel (zero console window via pythonw.exe)."""
+    """Main 7-tab StudyHub desktop control panel (Windows, Linux, macOS)."""
 
     def __init__(self, root_dir: Path) -> None:
         super().__init__()
@@ -166,8 +179,13 @@ class StudyHubApp(ctk.CTk):
         self._ctx_menu.add_separator()
         self._ctx_menu.add_command(label="Выделить всё", command=self._do_select_all)
 
-        self.bind_all("<Control-KeyPress>", self._on_ctrl_keypress, add="+")
-        self.bind_all("<Button-3>", self._on_right_click, add="+")
+        if sys.platform == "darwin":
+            self.bind_all("<Command-KeyPress>", self._on_ctrl_keypress, add="+")
+            self.bind_all("<Button-2>", self._on_right_click, add="+")
+            self.bind_all("<Control-Button-1>", self._on_right_click, add="+")
+        else:
+            self.bind_all("<Control-KeyPress>", self._on_ctrl_keypress, add="+")
+            self.bind_all("<Button-3>", self._on_right_click, add="+")
 
     def _do_clip(self, event_name: str) -> None:
         w = self._ctx_target or self.focus_get()
@@ -187,19 +205,23 @@ class StudyHubApp(ctk.CTk):
         widget = event.widget
         if not isinstance(widget, (tk.Entry, tk.Text)):
             return None
-        # Hardware keycodes on Windows work identically on Russian and English layouts:
-        # 86=V, 67=C, 88=X, 65=A
-        kc = getattr(event, "keycode", 0)
-        if kc == 86:
+        keysym = str(getattr(event, "keysym", "") or "")
+        action = resolve_clipboard_action(
+            keycode=int(getattr(event, "keycode", 0) or 0),
+            keysym=keysym,
+        )
+        if action in ("paste", "copy", "cut") and keysym.strip().lower() in ("v", "c", "x"):
+            return None
+        if action == "paste":
             widget.event_generate("<<Paste>>")
             return "break"
-        if kc == 67:
+        if action == "copy":
             widget.event_generate("<<Copy>>")
             return "break"
-        if kc == 88:
+        if action == "cut":
             widget.event_generate("<<Cut>>")
             return "break"
-        if kc == 65:
+        if action == "select_all":
             if isinstance(widget, tk.Entry):
                 widget.select_range(0, "end")
                 widget.icursor("end")
@@ -872,7 +894,7 @@ class StudyHubApp(ctk.CTk):
         self.v_tg_enabled = tk.BooleanVar(value=True)
         self.v_toast_enabled = tk.BooleanVar(value=True)
         ctk.CTkCheckBox(f, text="Telegram", variable=self.v_tg_enabled, width=110).pack(side="left")
-        ctk.CTkCheckBox(f, text="Windows Toast", variable=self.v_toast_enabled).pack(side="left")
+        ctk.CTkCheckBox(f, text="Уведомления ОС", variable=self.v_toast_enabled).pack(side="left")
 
         # Multi-window Quiet Hours
         qh_hdr = ctk.CTkFrame(scroll, fg_color="transparent")
@@ -880,7 +902,7 @@ class StudyHubApp(ctk.CTk):
         self.v_quiet_enabled = tk.BooleanVar(value=True)
         ctk.CTkSwitch(
             qh_hdr,
-            text="Тихие часы (Telegram без звука, Toast скрыт)",
+            text="Тихие часы (Telegram без звука, уведомления ОС скрыты)",
             variable=self.v_quiet_enabled,
         ).pack(side="left")
         ctk.CTkButton(
@@ -1431,8 +1453,7 @@ class StudyHubApp(ctk.CTk):
                     if a_txt:
                         aliases[a_txt] = c.id
             mcfg = dict(self._raw_config.get("moodle") or {})
-            if tracked:
-                mcfg["active_only"] = False
+            mcfg["active_only"] = not bool(tracked)
             mcfg["tracked_courses"] = tracked
             mcfg["course_aliases"] = aliases
             self._raw_config["moodle"] = mcfg
@@ -1453,7 +1474,7 @@ class StudyHubApp(ctk.CTk):
         self.v_bg_active = tk.BooleanVar(value=False)
         ctk.CTkSwitch(
             bg_row,
-            text="Работа в фоне (Планировщик Windows)",
+            text=f"Работа в фоне ({get_scheduler_display_name()})",
             variable=self.v_bg_active,
             command=self._on_bg_switch_toggled,
         ).pack(side="left")
@@ -1541,26 +1562,18 @@ class StudyHubApp(ctk.CTk):
             self.paths.state_dir.mkdir(parents=True, exist_ok=True)
             if sys.platform == "win32":
                 os.startfile(str(self.paths.state_dir))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(self.paths.state_dir)])
+            elif sys.platform.startswith("linux"):
+                xdg_open = shutil.which("xdg-open")
+                if xdg_open:
+                    subprocess.Popen([xdg_open, str(self.paths.state_dir)])
+                else:
+                    messagebox.showinfo("Папка логов", str(self.paths.state_dir))
             else:
                 messagebox.showinfo("Папка логов", str(self.paths.state_dir))
         except Exception as exc:
             messagebox.showerror("Ошибка", redact_text(str(exc)))
-
-    def _build_install_tasks_cmd(self, *, interval_minutes: int, digest_time: str) -> list[str]:
-        ps = shutil.which("powershell.exe") or "powershell.exe"
-        script = self.root_dir / "scripts" / "install_tasks.ps1"
-        return [
-            ps,
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-            str(script),
-            "-MonitorIntervalMinutes",
-            str(interval_minutes),
-            "-DigestTime",
-            digest_time,
-        ]
 
     def _action_test_notify(self) -> None:
         def _task() -> None:
@@ -1613,21 +1626,20 @@ class StudyHubApp(ctk.CTk):
                     )
                     return
 
-            code, out = run_hidden_command(
-                self._build_install_tasks_cmd(
-                    interval_minutes=interval_min, digest_time=digest_time
-                ),
-                cwd=self.root_dir,
-                timeout=60,
+            sched_label = get_scheduler_display_name()
+            res = install_background_tasks(
+                self.root_dir,
+                interval_minutes=interval_min,
+                digest_time=digest_time,
             )
-            safe_out = redact_text(out or f"install_tasks.ps1 exit={code}")
+            safe_out = redact_text(res.message)
             self.log_line(safe_out)
-            if code != 0:
-                self._set_status_banner("❌ Не удалось включить Планировщик", color="#F87171")
+            if not res.ok:
+                self._set_status_banner(f"❌ Не удалось включить {sched_label}", color="#F87171")
                 self.after(
                     0,
-                    lambda m=safe_out: messagebox.showerror(
-                        "Ошибка Планировщика Windows", m[:500]
+                    lambda m=safe_out, title=f"Ошибка ({sched_label})": messagebox.showerror(
+                        title, m[:700]
                     ),
                 )
             else:
@@ -1639,29 +1651,15 @@ class StudyHubApp(ctk.CTk):
 
     def _action_deactivate_background(self) -> None:
         def _task() -> None:
-            ps = shutil.which("powershell.exe") or "powershell.exe"
-            script = self.root_dir / "scripts" / "install_tasks.ps1"
-            code, out = run_hidden_command(
-                [
-                    ps,
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script),
-                    "-Uninstall",
-                ],
-                cwd=self.root_dir,
-                timeout=60,
-            )
-            safe_out = redact_text(out or f"install_tasks.ps1 -Uninstall exit={code}")
+            res = uninstall_background_tasks(self.root_dir)
+            safe_out = redact_text(res.message)
             self.log_line(safe_out)
-            if code != 0:
+            if not res.ok:
                 self._set_status_banner("❌ Ошибка отключения фона", color="#F87171")
                 self.after(
                     0,
                     lambda m=safe_out: messagebox.showerror(
-                        "Ошибка отключения фона", m[:500]
+                        "Ошибка отключения фона", m[:700]
                     ),
                 )
             else:
@@ -1916,6 +1914,17 @@ class StudyHubApp(ctk.CTk):
         # Other tab
         self.v_upd_enabled.set(bool(updcfg.get("enabled", True)))
 
+    def _clear_auto_vacation_state(self) -> None:
+        lock_path = self.paths.state_dir / "monitor.lock"
+        try:
+            with MonitorLock(lock_path, wait_seconds=2.0):
+                st_cur, _ = load_monitor_state(self.paths.monitor_state_file)
+                if st_cur.auto_vacation_active:
+                    st_cur.auto_vacation_active = False
+                    save_monitor_state(self.paths.monitor_state_file, st_cur)
+        except MonitorLockError as exc:
+            self.log_line(f"⚠️ Не удалось сбросить auto-vacation (идёт тик монитора): {exc}")
+
     def _save_config_from_ui(self) -> None:
         try:
             old_mcfg = self._raw_config.get("moodle") or {}
@@ -2014,10 +2023,7 @@ class StudyHubApp(ctk.CTk):
                     # User manually turned OFF auto-vacation: override & clear state
                     moncfg["paused"] = False
                     moncfg["paused_by_user"] = True
-                    st_cur, _ = load_monitor_state(self.paths.monitor_state_file)
-                    if st_cur.auto_vacation_active:
-                        st_cur.auto_vacation_active = False
-                        save_monitor_state(self.paths.monitor_state_file, st_cur)
+                    self._clear_auto_vacation_state()
                     self._initial_auto_vac = False
             else:
                 moncfg["paused"] = new_paused
@@ -2025,10 +2031,7 @@ class StudyHubApp(ctk.CTk):
                     moncfg["paused_by_user"] = new_paused
                     self._initial_paused_value = new_paused
                     if not new_paused:
-                        st_cur, _ = load_monitor_state(self.paths.monitor_state_file)
-                        if st_cur.auto_vacation_active:
-                            st_cur.auto_vacation_active = False
-                            save_monitor_state(self.paths.monitor_state_file, st_cur)
+                        self._clear_auto_vacation_state()
             new_digest_time = self.e_digest_time.get().strip() or "07:30"
             moncfg["morning_digest_time"] = new_digest_time
             moncfg["quiet_hours_enabled"] = bool(self.v_quiet_enabled.get())
@@ -2085,38 +2088,36 @@ class StudyHubApp(ctk.CTk):
             self._set_status_banner("✓ Настройки сохранены")
             self._start_diagnostics_async()
 
-            # Keep Windows Task Scheduler triggers synced when interval or digest time changed
+            # Keep OS background scheduler triggers synced when interval or digest time changed
             schedule_triggers_changed = (
                 new_poll_min != old_poll_min or new_digest_time != old_digest_time
             )
             if schedule_triggers_changed and self.v_bg_active.get():
 
                 def _resync_tasks() -> None:
-                    code, out = run_hidden_command(
-                        self._build_install_tasks_cmd(
-                            interval_minutes=new_poll_min,
-                            digest_time=new_digest_time,
-                        ),
-                        cwd=self.root_dir,
-                        timeout=60,
+                    sched_label = get_scheduler_display_name()
+                    res = install_background_tasks(
+                        self.root_dir,
+                        interval_minutes=new_poll_min,
+                        digest_time=new_digest_time,
                     )
-                    safe_out = redact_text(out or f"install_tasks.ps1 exit={code}")
+                    safe_out = redact_text(res.message)
                     self.log_line(safe_out)
-                    if code == 0:
-                        self._set_status_banner("✓ Задачи Планировщика обновлены")
+                    if res.ok:
+                        self._set_status_banner(f"✓ Задачи ({sched_label}) обновлены")
                     else:
                         self._set_status_banner(
-                            "❌ Ошибка обновления Планировщика", color="#F87171"
+                            f"❌ Ошибка обновления ({sched_label})", color="#F87171"
                         )
                         self.after(
                             0,
-                            lambda m=safe_out: messagebox.showerror(
-                                "Ошибка обновления Планировщика", m[:500]
+                            lambda m=safe_out, title=f"Ошибка ({sched_label})": (
+                                messagebox.showerror(title, m[:700])
                             ),
                         )
 
                 self._run_bg(
-                    "Обновление расписания Планировщика",
+                    "Обновление расписания фонового режима",
                     _resync_tasks,
                     lock_key="background",
                 )
@@ -2125,6 +2126,10 @@ class StudyHubApp(ctk.CTk):
 
 
 def launch_ui(root_dir: Path | None = None) -> None:
-    """Entry point for `studyhub ui` and `pythonw.exe -m studyhub ui`."""
+    """Entry point for `studyhub ui` across Windows, Linux, and macOS."""
+    if sys.platform == "darwin" and float(getattr(tk, "TkVersion", 0.0)) < 8.6:
+        raise RuntimeError(
+            format_missing_tkinter_message("darwin", tk_version=float(tk.TkVersion))
+        )
     app = StudyHubApp(root_dir=root_dir or Path.cwd())
     app.mainloop()

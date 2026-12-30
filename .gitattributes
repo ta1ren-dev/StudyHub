@@ -1,3 +1,7 @@
 # Ensure Windows batch scripts always keep CRLF line endings across clones and ZIP downloads
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Ensure POSIX shell scripts and macOS .command launchers always keep LF line endings
+*.sh text eol=lf
+*.command text eol=lf

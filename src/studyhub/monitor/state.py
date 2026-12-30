@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from studyhub.bundler.extractors import html_to_markdown
 from studyhub.moodle.models import MoodleIncomingItem
@@ -81,6 +81,10 @@ def _is_pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
+    except PermissionError:
+        return True
+    except ProcessLookupError:
+        return False
     except OSError:
         return False
 
@@ -226,11 +230,23 @@ class MonitorState(BaseModel):
 
 
 def load_monitor_state(path: Path) -> tuple[MonitorState, bool]:
-    """Load state/monitor_state.json; returns (state, existed_on_disk)."""
+    """Load state/monitor_state.json; returns (state, existed_on_disk).
+
+    Recovers safely from corrupted JSON or invalid schema by logging a warning and returning
+    a clean MonitorState() with existed_on_disk=False (triggering silent bootstrap).
+    """
     if not path.is_file():
         return MonitorState(), False
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    return MonitorState.model_validate(raw), True
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return MonitorState.model_validate(raw), True
+    except (json.JSONDecodeError, ValidationError, ValueError, OSError) as exc:
+        logger.warning(
+            "Corrupted monitor state at %s (%s) — falling back to clean state.",
+            path,
+            exc,
+        )
+        return MonitorState(), False
 
 
 def save_monitor_state(path: Path, state: MonitorState) -> Path:

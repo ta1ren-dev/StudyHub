@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
+import subprocess
+import sys
 import uuid
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -208,8 +212,161 @@ def render_schedule_grid_markdown(
 
 
 # ------------------------------------------------------------------------------
-# Dark-theme mobile-friendly PNG renderer (Pillow + Windows Cyrillic TTF)
+# Dark-theme mobile-friendly PNG renderer (Pillow + cross-platform Cyrillic TTF)
 # ------------------------------------------------------------------------------
+
+_FONT_PATH_CACHE: dict[tuple[str, bool], Path | None] = {}
+_FC_MATCH_CACHE: dict[str, Path | None] = {}
+
+_LINUX_FONT_DIRS: tuple[Path, ...] = (
+    Path("/usr/share/fonts/truetype/dejavu"),
+    Path("/usr/share/fonts/TTF"),
+    Path("/usr/share/fonts/dejavu-sans-fonts"),
+    Path("/usr/share/fonts/dejavu"),
+    Path("/usr/share/fonts/truetype/liberation"),
+    Path("/usr/share/fonts/liberation"),
+    Path("/usr/share/fonts/liberation-sans"),
+    Path("/usr/share/fonts/truetype/noto"),
+    Path("/usr/share/fonts/noto"),
+)
+
+_LINUX_REGULAR_FONTS: tuple[str, ...] = (
+    "DejaVuSans.ttf",
+    "LiberationSans-Regular.ttf",
+    "NotoSans-Regular.ttf",
+)
+_LINUX_BOLD_FONTS: tuple[str, ...] = (
+    "DejaVuSans-Bold.ttf",
+    "LiberationSans-Bold.ttf",
+    "NotoSans-Bold.ttf",
+)
+
+_MACOS_REGULAR_FONTS: tuple[Path, ...] = (
+    Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+    Path("/Library/Fonts/Arial.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Tahoma.ttf"),
+    Path("/System/Library/Fonts/Helvetica.ttc"),
+    Path("/System/Library/Fonts/SFNS.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Verdana.ttf"),
+)
+_MACOS_BOLD_FONTS: tuple[Path, ...] = (
+    Path("/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    Path("/Library/Fonts/Arial Bold.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Tahoma Bold.ttf"),
+    Path("/System/Library/Fonts/Helvetica.ttc"),
+    Path("/System/Library/Fonts/SFNS.ttf"),
+    Path("/System/Library/Fonts/Supplemental/Verdana Bold.ttf"),
+)
+
+
+def _clear_font_caches() -> None:
+    """Clear in-memory font resolution caches (primarily for deterministic tests)."""
+    _FONT_PATH_CACHE.clear()
+    _FC_MATCH_CACHE.clear()
+
+
+def _query_fc_match(pattern: str, *, timeout: float = 2.0) -> Path | None:
+    """Resolve a font file path via `fc-match` (cached in memory, short timeout)."""
+    if pattern in _FC_MATCH_CACHE:
+        return _FC_MATCH_CACHE[pattern]
+
+    fc_match = shutil.which("fc-match")
+    if not fc_match:
+        _FC_MATCH_CACHE[pattern] = None
+        return None
+
+    try:
+        proc = subprocess.run(
+            [fc_match, "-f", "%{file}", pattern],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            shell=False,
+        )
+        raw_path = (proc.stdout or "").strip()
+        if proc.returncode == 0 and raw_path:
+            candidate = Path(raw_path)
+            if candidate.is_file():
+                _FC_MATCH_CACHE[pattern] = candidate
+                return candidate
+    except Exception:
+        pass
+
+    _FC_MATCH_CACHE[pattern] = None
+    return None
+
+
+def _candidate_font_paths(
+    *,
+    bold: bool = False,
+    platform: str | None = None,
+    windir: str | None = None,
+) -> list[Path]:
+    """Build ordered list of Cyrillic-capable TTF/TTC font paths for the target OS."""
+    plat = platform or sys.platform
+    if plat == "win32":
+        win_fonts = Path(windir or os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        names = (
+            ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf")
+            if bold
+            else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")
+        )
+        return [win_fonts / name for name in names]
+
+    if plat == "darwin":
+        return list(_MACOS_BOLD_FONTS if bold else _MACOS_REGULAR_FONTS)
+
+    # Linux (Ubuntu/Debian, Arch, Fedora, openSUSE) and other POSIX systems
+    names = _LINUX_BOLD_FONTS if bold else _LINUX_REGULAR_FONTS
+    dirs = (*_LINUX_FONT_DIRS, Path.home() / ".local" / "share" / "fonts")
+    return [d / name for name in names for d in dirs]
+
+
+def _resolve_font_path(
+    *,
+    bold: bool = False,
+    platform: str | None = None,
+    windir: str | None = None,
+    search_paths: Sequence[Path] | None = None,
+    fc_match_fn: Callable[[str], Path | None] | None = None,
+) -> Path | None:
+    """Resolve the first existing Cyrillic TTF/TTC path for the current (or target) OS."""
+    use_cache = (
+        platform is None and windir is None and search_paths is None and fc_match_fn is None
+    )
+    plat = platform or sys.platform
+    cache_key = (plat, bold)
+    if use_cache and cache_key in _FONT_PATH_CACHE:
+        return _FONT_PATH_CACHE[cache_key]
+
+    candidates = (
+        list(search_paths)
+        if search_paths is not None
+        else _candidate_font_paths(bold=bold, platform=plat, windir=windir)
+    )
+    resolved: Path | None = None
+    for candidate in candidates:
+        if candidate.is_file():
+            resolved = candidate
+            break
+
+    if resolved is None and plat != "win32":
+        runner = fc_match_fn if fc_match_fn is not None else _query_fc_match
+        patterns = (
+            ("DejaVu Sans:bold", "sans-serif:bold") if bold else ("DejaVu Sans", "sans-serif")
+        )
+        for pat in patterns:
+            matched = runner(pat)
+            if matched is not None and matched.is_file():
+                resolved = matched
+                break
+
+    if use_cache:
+        _FONT_PATH_CACHE[cache_key] = resolved
+    return resolved
 
 
 @dataclass
@@ -224,37 +381,62 @@ class _FontSet:
     badge: ImageFont.FreeTypeFont | ImageFont.ImageFont
 
 
+def _open_truetype(
+    font_path: Path, size: int, *, bold: bool = False
+) -> ImageFont.FreeTypeFont | None:
+    from PIL import ImageFont
+
+    if bold and font_path.suffix.lower() == ".ttc":
+        # macOS Helvetica.ttc stores Bold at face index 1
+        with contextlib.suppress(OSError):
+            return ImageFont.truetype(str(font_path), size=size, index=1)
+    with contextlib.suppress(OSError):
+        return ImageFont.truetype(str(font_path), size=size)
+    return None
+
+
 def _load_font(
-    candidates: tuple[str, ...], size: int
+    candidates: tuple[str, ...], size: int, *, bold: bool = False
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     from PIL import ImageFont
 
-    win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-    search_paths: list[Path] = []
-    for name in candidates:
-        search_paths.append(win_fonts / name)
-        search_paths.append(Path("/usr/share/fonts/truetype/dejavu") / name)
-        search_paths.append(Path(name))
+    resolved = _resolve_font_path(bold=bold)
+    if resolved is not None:
+        loaded = _open_truetype(resolved, size, bold=bold)
+        if loaded is not None:
+            return loaded
 
-    for candidate in search_paths:
-        if candidate.is_file():
-            with contextlib.suppress(OSError):
-                return ImageFont.truetype(str(candidate), size=size)
+    # Secondary fallback for explicitly supplied candidate names/paths
+    win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    search_dirs = (win_fonts, *_LINUX_FONT_DIRS)
+    for name in candidates:
+        direct = Path(name)
+        if direct.is_file():
+            loaded = _open_truetype(direct, size, bold=bold)
+            if loaded is not None:
+                return loaded
+        for directory in search_dirs:
+            candidate = directory / name
+            if candidate.is_file():
+                loaded = _open_truetype(candidate, size, bold=bold)
+                if loaded is not None:
+                    return loaded
+
     return ImageFont.load_default()
 
 
 def _build_font_set() -> _FontSet:
-    reg = ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")
-    bold = ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf")
+    reg = ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf")
+    bold = ("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf")
     return _FontSet(
-        title=_load_font(bold, 28),
-        subtitle=_load_font(reg, 17),
-        header=_load_font(bold, 18),
-        time_num=_load_font(bold, 17),
-        time_range=_load_font(reg, 15),
-        card_title=_load_font(bold, 16),
-        card_meta=_load_font(reg, 15),
-        badge=_load_font(bold, 13),
+        title=_load_font(bold, 28, bold=True),
+        subtitle=_load_font(reg, 17, bold=False),
+        header=_load_font(bold, 18, bold=True),
+        time_num=_load_font(bold, 17, bold=True),
+        time_range=_load_font(reg, 15, bold=False),
+        card_title=_load_font(bold, 16, bold=True),
+        card_meta=_load_font(reg, 15, bold=False),
+        badge=_load_font(bold, 13, bold=True),
     )
 
 

@@ -43,6 +43,7 @@ from studyhub.schedule import (
     sync_schedule,
 )
 from studyhub.updater import UpdateError, check_github_update
+from studyhub.utils import get_launcher_name
 
 logger = logging.getLogger("studyhub.monitor.runner")
 
@@ -934,11 +935,12 @@ def _execute_tick(
             ):
                 short_sha = chk.remote_sha[:7]
                 detail = f"\nИзменение: {chk.remote_message}" if chk.remote_message else ""
+                launcher = get_launcher_name()
                 msg = NotificationMessage(
                     title="Вышло обновление StudyHub",
                     body=(
                         f"Доступна новая версия ({short_sha} в {ucfg.repo}).{detail}\n"
-                        "Открой GUI (`StudyHub.lnk`) и нажми «Проверить / Обновить StudyHub» "
+                        f"Открой GUI (`{launcher}`) и нажми «Проверить / Обновить StudyHub» "
                         "или выполни `studyhub update`."
                     ),
                     severity="info",

@@ -1,4 +1,4 @@
-"""Cross-cutting utilities: atomic file writes, NTFS sanitization, Windows subprocess flags."""
+"""Cross-cutting utilities: atomic file writes, NTFS sanitization, platform helpers."""
 
 from __future__ import annotations
 
@@ -36,6 +36,30 @@ def windows_no_window_flags() -> int:
     if sys.platform == "win32":
         return int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return 0
+
+
+def get_launcher_name(platform: str | None = None) -> str:
+    """Return the generated desktop launcher filename for the current (or given) OS."""
+    plat = platform or sys.platform
+    if plat == "win32":
+        return "StudyHub.lnk"
+    if plat == "darwin":
+        return "StudyHub.command"
+    if plat.startswith("linux"):
+        return "StudyHub.desktop"
+    return "studyhub ui"
+
+
+def get_setup_script_hint(platform: str | None = None) -> str:
+    """Return the platform-appropriate 1-click setup script path for user guidance."""
+    plat = platform or sys.platform
+    if plat == "win32":
+        return r"scripts\setup.bat"
+    if plat == "darwin":
+        return "scripts/setup.command"
+    if plat.startswith("linux"):
+        return "scripts/setup.sh"
+    return "pip install -e ."
 
 
 def strip_ansi(text: str) -> str:

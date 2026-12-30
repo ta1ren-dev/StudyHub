@@ -1,4 +1,4 @@
-"""Windows 10 native Toast notifier with zero flashing console windows and safe Cyrillic XML."""
+"""Windows 10/11 native Toast notifier with zero flashing console windows and safe Cyrillic XML."""
 
 from __future__ import annotations
 

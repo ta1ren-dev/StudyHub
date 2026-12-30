@@ -1,6 +1,6 @@
 # StudyHub — локальная система учебной автоматизации (ТГУ iDO + InTime + Физра ВК)
 
-Локальный модульный помощник для студентов ТГУ на **Windows 10** (Python 3.11+, проверено на Python 3.14).
+Локальный модульный помощник для студентов ТГУ на **Windows 10/11**, **Linux** и **macOS** (Python 3.11+, проверено на Python 3.14).
 
 **Принцип Zero-Token-First:** опрос Moodle, скачивание файлов, SHA-256 детектор тихих правок, расписание InTime с явными окнами и PNG-таблицей для Telegram, парсинг `.xlsx` физкультуры из ВК/общего фида, ручные дедлайны, утренняя карточка и мгновенные алерты по стоп-словам работают на чистом Python за **0 токенов LLM**.
 
@@ -10,13 +10,41 @@
 
 ## Быстрый старт за 5 минут (для одногруппников)
 
-### 1. Скачай и запусти `scripts\setup.bat`
-1. Убедись, что установлен **Python 3.11+** (при установке поставь галочку **Add python.exe to PATH**).
-2. Скачай репозиторий (через `git clone https://github.com/ta1ren-dev/StudyHub.git` **или** просто кнопкой **Code → Download ZIP** и распакуй в удобную папку, например `D:\StudyHub`).
-3. Дважды кликни **`scripts\setup.bat`**.
-   - *(Если Windows SmartScreen покажет предупреждение «Система защитила ваш компьютер» — нажми **«Подробнее» → «Выполнить в любом случае»**; при любой ошибке подробный лог пишется в `state\setup.log`.)*
-   - Скрипт сам создаст `.venv`, установит зависимости, положит в корень ярлык **`StudyHub.lnk`** и откроет нативную тёмную панель управления (без чёрного окна консоли).
-   - При первом запуске GUI автоматически создаст локальные `config.yaml`, `.env`, `state/schedule_overrides.yaml` и `state/deadline_overrides.yaml` из шаблонов.
+### 1. Скачай StudyHub и запусти установочный скрипт для своей ОС
+
+Скачай репозиторий (`git clone https://github.com/ta1ren-dev/StudyHub.git` **или** кнопкой **Code → Download ZIP** и распакуй в удобную папку). При первом запуске GUI автоматически создаст локальные `config.yaml`, `.env`, `state/schedule_overrides.yaml` и `state/deadline_overrides.yaml` из шаблонов.
+
+#### Windows 10 / 11
+1. Установи **Python 3.11+** с [python.org](https://www.python.org/downloads/) (при установке поставь галочку **Add python.exe to PATH**).
+   - *Windows 11:* скрипт сам обходит заглушку `python.exe` из Microsoft Store; если системные уведомления не всплывают, проверь режим **«Не беспокоить» / Focus Assist** в настройках Windows 11.
+2. Дважды кликни **`scripts\setup.bat`**.
+   - *(Если Windows SmartScreen покажет предупреждение «Система защитила ваш компьютер» — нажми **«Подробнее» → «Выполнить в любом случае»**; при любой ошибке лог пишется в `state\setup.log`.)*
+   - Скрипт создаст `.venv`, установит зависимости, положит в корень ярлык **`StudyHub.lnk`** и откроет панель управления (без чёрного окна консоли).
+
+#### Linux (Ubuntu / Debian, Arch, Fedora и др.)
+1. Установи Python 3.11+, `venv`, `tkinter` и `notify-send` (`libnotify`) для своего дистрибутива:
+   - **Ubuntu / Debian:** `sudo apt update && sudo apt install -y python3 python3-venv python3-tk libnotify-bin`
+   - **Arch Linux:** `sudo pacman -S --needed python tk libnotify`
+   - **Fedora:** `sudo dnf install -y python3 python3-tkinter libnotify`
+2. Запусти в папке репозитория:
+   ```bash
+   bash scripts/setup.sh
+   ```
+   - Скрипт создаст `.venv`, установит зависимости, сгенерирует лаунчер **`StudyHub.desktop`** (и предложит добавить его в меню приложений) и откроет GUI.
+   - Фоновый режим использует **`systemd --user`** (таймеры с `Persistent=true` — догоняют пропущенную сводку после сна). Если в системе нет `systemd --user`, StudyHub покажет готовые строки для `crontab -e`.
+
+#### macOS (Apple Silicon и Intel)
+1. Убедись, что установлен **Python 3.11+ с Tk 8.6+** (встроенный системный Apple Tk 8.5 несовместим с GUI):
+   - через **Homebrew:** `brew install python@3.12 python-tk@3.12` (или `brew install python-tk`)
+   - либо официальный установщик с [python.org/downloads/macos](https://www.python.org/downloads/macos/) (уже включает Tk 8.6+).
+2. Открой **`scripts/setup.command`**:
+   - При первом запуске из Finder нажми **ПКМ → Открыть** (чтобы пройти проверку macOS Gatekeeper).
+   - Запасной способ через Терминал (если после распаковки ZIP сбросился бит `+x`):
+     ```bash
+     bash scripts/setup.command
+     ```
+   - Скрипт создаст `.venv`, установит зависимости, положит в корень лаунчер **`StudyHub.command`** и откроет GUI.
+   - Фоновый режим использует **`launchd` LaunchAgents** (`~/Library/LaunchAgents/`), а системные уведомления приходят в Центр уведомлений macOS.
 
 ---
 
@@ -41,7 +69,7 @@
 
 #### Вкладка «Общее»
 - **ИИ-агент** по умолчанию **выключен** (работа за 0 токенов). Если у тебя установлен `Antigravity`, `Claude Code`, `Codex` или `Gemini CLI`, включи тумблер и выбери нейронку из списка.
-- **Тихие часы:** можно задать **несколько интервалов** (например, сон `23:00–07:30` + фокус `14:00–16:00`) — в это время Telegram приходит без звука, а Windows Toast скрыт.
+- **Тихие часы:** можно задать **несколько интервалов** (например, сон `23:00–07:30` + фокус `14:00–16:00`) — в это время Telegram приходит без звука, а системные уведомления ОС (Windows Toast / Linux `notify-send` / macOS) скрыты.
 - **Режим каникул:** включается сам, если в расписании нет пар на 14 дней вперёд, и автоматически просыпается за 7 дней до начала занятий (либо переключается вручную тумблером).
 
 #### Вкладка «Расписание»
@@ -59,14 +87,14 @@
 ---
 
 ### 3. Включи фоновый режим (вкладка «Другое»)
-1. Нажми **«🔔 Тест уведомлений»** — проверь доставку в Telegram и Windows Toast.
-2. Переведи тумблер **«Работа в фоне (Планировщик Windows)»** в положение Вкл. — при первом включении StudyHub сам выполнит тихий `--bootstrap` (без спама старыми уведомлениями) и зарегистрирует скрытые задачи.
+1. Нажми **«🔔 Тест уведомлений»** — проверь доставку в Telegram и системные уведомления ОС.
+2. Переведи тумблер **«Работа в фоне»** (`Планировщик Windows` / `systemd (фон)` / `launchd (фон)`) в положение Вкл. — при первом включении StudyHub сам выполнит тихий `--bootstrap` (без спама старыми уведомлениями) и зарегистрирует фоновые задачи.
 
 ---
 
 ## Повседневное использование
 
-### Мышкой в GUI (`StudyHub.lnk`) — без терминала и без ИИ
+### Мышкой в GUI (`StudyHub.lnk` / `StudyHub.desktop` / `StudyHub.command`) — без терминала и без ИИ
 На вкладке **«Статус»** доступны:
 - **`🏃 Я сходил на физру`** — записывает посещение, обновляет счётчик и скрывает оставшиеся окна физры недели после закрытия квоты `2/2`.
 - **`📅 Отправить сетку в Telegram`** — шлёт тёмную PNG-таблицу расписания на неделю.
@@ -85,9 +113,11 @@
 
 ### Основные CLI-команды
 
+*(На Linux / macOS вместо `.\.venv\Scripts\studyhub.exe` используй `./.venv/bin/studyhub`.)*
+
 | Задача | Команда |
 | --- | --- |
-| Открыть десктопный GUI | `.\.venv\Scripts\pythonw.exe -m studyhub ui` (или ярлык `StudyHub.lnk`) |
+| Открыть десктопный GUI | `.\.venv\Scripts\pythonw.exe -m studyhub ui` (Windows) / `./.venv/bin/python -m studyhub ui` (Linux/macOS) |
 | Проверка конфига и `.env` | `.\.venv\Scripts\studyhub.exe config check` |
 | Список / синк курса Moodle | `.\.venv\Scripts\studyhub.exe fetch --list-courses` / `--course "бд"` |
 | Собрать `.md`-бандлы для NotebookLM | `.\.venv\Scripts\studyhub.exe bundle --course "бд" --plan plan.json` |
@@ -139,7 +169,7 @@
 
 ## Подключение других агентов и внешнего секретаря
 
-- **LLM CLI (Слой 2 монитора):** в `config.yaml -> llm.cli_command` поддерживаются `agy -p`, `claude -p`, `codex exec` (промпт всегда идёт через UTF-8 `stdin` без окон консоли).
+- **LLM CLI (Слой 2 монитора):** в `config.yaml -> llm.cli_command` поддерживаются `agy -p`, `claude -p`, `codex exec`, `gemini -p` (промпт всегда идёт через UTF-8 `stdin` без окон консоли).
 - **Внешний агент-секретарь:** `output/schedule_agent.json` обновляется атомарно на 14–30 дней вперёд (детерминированные `id`, `blocks_time`, `pe_meta` для свободных окон физры, **без** синтетических слотов `Окно`).
 
 ---
@@ -161,9 +191,15 @@
 ## Если что-то пошло не так (баг-репорты и диагностика)
 
 - Все операционные ошибки и фоновые запуски пишутся в **`state/studyhub.log`** (ротация по 2 МБ, 3 архива; открыть папку в 1 клик можно кнопкой **«📂 Открыть папку логов»** на вкладке «Другое»). Все токены из `.env` и пароли прокси автоматически маскируются как `[REDACTED]`, поэтому при обращении с проблемой **прикладывай фрагмент `state/studyhub.log`** (всё равно мельком убедись, что там нет личных данных).
-- Отключение фоновых задач вручную: `powershell -ExecutionPolicy Bypass -File .\scripts\install_tasks.ps1 -Uninstall` (или тумблер **«Работа в фоне (Планировщик Windows)»** на вкладке «Другое»).
+- Отключение фоновых задач: через тумблер **«Работа в фоне»** на вкладке «Другое» (на Windows также вручную `powershell -ExecutionPolicy Bypass -File .\scripts\install_tasks.ps1 -Uninstall`, на Linux `systemctl --user disable --now studyhub-monitor.timer studyhub-digest.timer`, на macOS `launchctl bootout gui/$(id -u)/dev.studyhub.monitor` и `dev.studyhub.digest`).
 - Разработка и тесты:
   ```powershell
+  # Windows
   .\.venv\Scripts\pytest.exe
   .\.venv\Scripts\ruff.exe check src tests
+  ```
+  ```bash
+  # Linux / macOS
+  ./.venv/bin/pytest
+  ./.venv/bin/ruff check src tests
   ```

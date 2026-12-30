@@ -43,6 +43,8 @@ htmlcov/
 
 # OS & IDE artifacts
 StudyHub.lnk
+StudyHub.command
+StudyHub.desktop
 Thumbs.db
 Desktop.ini
 .DS_Store

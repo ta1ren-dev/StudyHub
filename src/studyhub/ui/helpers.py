@@ -35,7 +35,115 @@ from studyhub.schedule.vk_pe_xlsx import (
     matches_pe_department,
     save_pe_tracker,
 )
-from studyhub.utils import atomic_write_text, atomic_write_yaml, windows_no_window_flags
+from studyhub.scheduler import get_background_tasks_status
+from studyhub.utils import (
+    atomic_write_text,
+    atomic_write_yaml,
+    get_setup_script_hint,
+    windows_no_window_flags,
+)
+from studyhub.utils import get_launcher_name as get_launcher_name
+
+ClipboardAction = Literal["paste", "copy", "cut", "select_all"]
+
+_NATIVE_EN_CLIP_KEYSYMS: frozenset[str] = frozenset({"v", "c", "x"})
+
+_KEYSYM_CLIPBOARD_MAP: dict[str, ClipboardAction] = {
+    "cyrillic_em": "paste",
+    "cyrillic_es": "copy",
+    "cyrillic_che": "cut",
+    "a": "select_all",
+    "cyrillic_ef": "select_all",
+}
+_WIN_KEYCODE_MAP: dict[int, ClipboardAction] = {
+    86: "paste",
+    67: "copy",
+    88: "cut",
+    65: "select_all",
+}
+_LINUX_KEYCODE_MAP: dict[int, ClipboardAction] = {
+    55: "paste",
+    54: "copy",
+    53: "cut",
+    38: "select_all",
+}
+_MACOS_KEYCODE_MAP: dict[int, ClipboardAction] = {
+    9: "paste",
+    8: "copy",
+    7: "cut",
+}
+
+
+def resolve_clipboard_action(
+    *,
+    keycode: int,
+    keysym: str = "",
+    platform: str | None = None,
+) -> ClipboardAction | None:
+    """Resolve fallback Ctrl/Cmd clipboard actions for non-ASCII layouts and Select All.
+
+    On English layouts (`v`, `c`, `x`), Tk widget-class bindings already fire `<<Paste>>`,
+    `<<Copy>>`, and `<<Cut>>` before `bind_all` runs — returning `None` prevents double paste.
+    `select_all` is still intercepted for both EN and RU because X11/macOS Tk do not bind
+    Ctrl+A/Cmd+A to select-all by default.
+    """
+    ks = keysym.strip().lower()
+    if ks in _NATIVE_EN_CLIP_KEYSYMS:
+        return None
+    if ks in _KEYSYM_CLIPBOARD_MAP:
+        return _KEYSYM_CLIPBOARD_MAP[ks]
+
+    plat = platform or sys.platform
+    if plat == "win32":
+        return _WIN_KEYCODE_MAP.get(keycode)
+    if plat.startswith("linux"):
+        return _LINUX_KEYCODE_MAP.get(keycode)
+    if plat == "darwin":
+        # Tk Aqua may encode the macOS virtual keycode either directly or in bits 24..31.
+        mac_kc = (keycode >> 24) & 0xFF if keycode > 0xFFFF else keycode
+        if mac_kc in _MACOS_KEYCODE_MAP:
+            return _MACOS_KEYCODE_MAP[mac_kc]
+        # macOS virtual keycode 0 corresponds to 'A' / 'Ф', but synthetic/modifier events
+        # can also carry keycode 0 — only match when keysym does not identify another key.
+        if mac_kc == 0 and ks in ("", "??", "a", "cyrillic_ef"):
+            return "select_all"
+    return None
+
+
+def format_missing_tkinter_message(
+    platform: str | None = None,
+    *,
+    tk_version: float | None = None,
+) -> str:
+    """Build actionable Russian guidance when tkinter is missing or Tk is too old on macOS."""
+    plat = platform or sys.platform
+    if plat == "darwin" and tk_version is not None and tk_version < 8.6:
+        return (
+            f"Обнаружен устаревший Apple Tk {tk_version} (для GUI StudyHub требуется Tk >= 8.6).\n"
+            "Установи Python 3.11+ с поддержкой современного Tk:\n"
+            "  • Homebrew:  brew install python-tk\n"
+            "  • Официальный установщик: https://www.python.org/downloads/macos/\n"
+            "Затем пересоздай .venv через scripts/setup.command."
+        )
+    if plat.startswith("linux"):
+        return (
+            "Не удалось запустить GUI StudyHub: отсутствует модуль tkinter.\n"
+            "Установи пакет Tk для своего дистрибутива Linux:\n"
+            "  • Ubuntu / Debian:  sudo apt install python3-tk\n"
+            "  • Arch Linux:       sudo pacman -S tk\n"
+            "  • Fedora:           sudo dnf install python3-tkinter"
+        )
+    if plat == "darwin":
+        return (
+            "Не удалось запустить GUI StudyHub: отсутствует модуль tkinter.\n"
+            "Установи Python с поддержкой Tk >= 8.6:\n"
+            "  • Homebrew:  brew install python-tk\n"
+            "  • Официальный установщик: https://www.python.org/downloads/macos/"
+        )
+    return (
+        "Не удалось запустить GUI StudyHub: отсутствует tkinter или customtkinter.\n"
+        f"Проверь установку Python (компонент tcl/tk) и запусти {get_setup_script_hint(plat)}."
+    )
 
 _ENV_ACTIVE_LINE_RE = re.compile(r"^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 _ENV_COMMENTED_LINE_RE = re.compile(r"^(\s*#\s*)([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -317,15 +425,9 @@ def run_hidden_command(
 
 
 def is_background_tasks_active(root_dir: Path) -> bool:
-    """Return True if StudyHub Windows Task Scheduler jobs are currently registered."""
-    if sys.platform != "win32":
-        return False
-    schtasks = shutil.which("schtasks.exe") or "schtasks.exe"
+    """Return True if StudyHub background scheduler jobs are currently active on this OS."""
     try:
-        code, _ = run_hidden_command(
-            [schtasks, "/query", "/tn", "StudyHub-Monitor"], cwd=root_dir, timeout=10
-        )
-        return code == 0
+        return get_background_tasks_status(root_dir).is_active
     except Exception:
         return False
 
@@ -596,43 +698,26 @@ def validate_pe_settings(
 
 
 def _check_scheduled_tasks(root_dir: Path) -> DiagnosticItem:
-    if sys.platform != "win32":
+    st = get_background_tasks_status(root_dir)
+    if not st.available:
         return DiagnosticItem(
             key="tasks",
-            label="Планировщик Windows",
+            label=st.label,
             status="disabled",
-            detail="Не Windows",
+            detail=st.detail or "Недоступно",
         )
-    schtasks = shutil.which("schtasks.exe") or "schtasks.exe"
-    found: list[str] = []
-    for task_name in ("StudyHub-Monitor", "StudyHub-MorningDigest"):
-        try:
-            code, _ = run_hidden_command(
-                [schtasks, "/query", "/tn", task_name], cwd=root_dir, timeout=10
-            )
-            if code == 0:
-                found.append(task_name)
-        except Exception:
-            continue
-    if len(found) == 2:
+    if st.both_active:
         return DiagnosticItem(
             key="tasks",
-            label="Планировщик Windows",
+            label=st.label,
             status="ok",
-            detail="Активен (Monitor + Digest)",
-        )
-    if len(found) == 1:
-        return DiagnosticItem(
-            key="tasks",
-            label="Планировщик Windows",
-            status="warn",
-            detail=f"Частично ({found[0]})",
+            detail=st.detail or "Активен (Monitor + Digest)",
         )
     return DiagnosticItem(
         key="tasks",
-        label="Планировщик Windows",
+        label=st.label,
         status="warn",
-        detail="Не активирован",
+        detail=st.detail or "Не активирован",
     )
 
 
@@ -898,6 +983,6 @@ def run_diagnostics(root_dir: Path) -> list[DiagnosticItem]:
             )
         )
 
-    # 7. Windows Task Scheduler
+    # 7. Background scheduler (Windows Task Scheduler / Linux systemd / macOS launchd)
     items.append(_check_scheduled_tasks(root_dir))
     return items

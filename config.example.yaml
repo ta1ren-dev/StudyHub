@@ -54,9 +54,7 @@ monitor:
   paused_by_user: false                 # true = пользователь включил/выключил паузу вручную
   auto_vacation: true                   # Авто-каникулы: если нет пар на 14 дней вперёд (выход за 7 дн.)
   morning_digest_time: "07:30"
-  quiet_hours_enabled: true             # Тихие часы: Telegram без звука, Windows Toast скрыт
-  quiet_hours_start: "23:00"
-  quiet_hours_end: "07:30"
+  quiet_hours_enabled: true             # Тихие часы: Telegram без звука, уведомления ОС скрыты
   quiet_hours_windows:
     - start: "23:00"
       end: "07:30"
@@ -65,6 +63,7 @@ monitor:
   # Layer 1 instant keyword alerts (0 LLM tokens)
   urgent_keywords:
     - "отмен"
+    - "перенос"
     - "перенес"
     - "срочно"
     - "дедлайн"

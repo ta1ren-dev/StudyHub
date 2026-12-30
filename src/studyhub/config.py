@@ -22,6 +22,7 @@ DEFAULT_GITHUB_REPO = "ta1ren-dev/StudyHub"
 
 DEFAULT_URGENT_KEYWORDS: tuple[str, ...] = (
     "отмен",
+    "перенос",
     "перенес",
     "срочно",
     "дедлайн",

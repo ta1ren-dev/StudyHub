@@ -75,6 +75,13 @@ def test_normalize_argv_for_agy_claude_codex() -> None:
     codex_argv = _normalize_argv(r"C:\bin\codex.exe", ["exec"], timeout_seconds=60)
     assert codex_argv == [r"C:\bin\codex.exe", "exec", "-"]
 
+    # POSIX paths (macOS Homebrew / Linux) normalize identically
+    mac_agy = _normalize_argv("/opt/homebrew/bin/agy", ["-p"], timeout_seconds=45)
+    assert "-p" not in mac_agy
+    assert "--input-format" in mac_agy and "45s" in mac_agy
+    lin_codex = _normalize_argv("/usr/local/bin/codex", ["exec"], timeout_seconds=60)
+    assert lin_codex == ["/usr/local/bin/codex", "exec", "-"]
+
 
 def test_cli_adapter_passes_long_cyrillic_via_utf8_stdin(tmp_path: Path) -> None:
     helper = tmp_path / "echo_llm.py"

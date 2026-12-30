@@ -764,6 +764,7 @@ def test_updater_fresh_zip_baselines_without_false_alert_and_ntfs_protection(
         stdout = ""
         stderr = "ERROR: [WinError 32] The process cannot access the file because it is being used"
 
+    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr("studyhub.updater._run_hidden", lambda *a, **kw: _LockedProc())
     with pytest.raises(UpdateError, match=r"scripts\\setup\.bat"):
         apply_github_update(

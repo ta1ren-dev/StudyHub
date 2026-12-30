@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -15,7 +17,7 @@ import httpx
 from pydantic import BaseModel
 
 from studyhub.logging_setup import redact_text
-from studyhub.utils import atomic_write_text, windows_no_window_flags
+from studyhub.utils import atomic_write_text, get_setup_script_hint, windows_no_window_flags
 
 logger = logging.getLogger("studyhub.updater")
 
@@ -33,6 +35,8 @@ PROTECTED_USER_PATHS: frozenset[str] = frozenset(
         "venv",
         ".git",
         "StudyHub.lnk",
+        "StudyHub.command",
+        "StudyHub.desktop",
     }
 )
 _PROTECTED_USER_PATHS_LOWER: frozenset[str] = frozenset(p.lower() for p in PROTECTED_USER_PATHS)
@@ -81,10 +85,19 @@ def _find_git_executable() -> str | None:
     found = shutil.which("git")
     if found:
         return found
-    for candidate in (
-        Path(r"C:\Program Files\Git\cmd\git.exe"),
-        Path(r"C:\Program Files (x86)\Git\cmd\git.exe"),
-    ):
+    candidates = (
+        (
+            Path(r"C:\Program Files\Git\cmd\git.exe"),
+            Path(r"C:\Program Files (x86)\Git\cmd\git.exe"),
+        )
+        if sys.platform == "win32"
+        else (
+            Path("/opt/homebrew/bin/git"),
+            Path("/usr/local/bin/git"),
+            Path("/usr/bin/git"),
+        )
+    )
+    for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
     return None
@@ -223,9 +236,10 @@ def _reinstall_editable_package(root_dir: Path) -> None:
         combined = f"{pip_proc.stderr or ''}\n{pip_proc.stdout or ''}"
         low = combined.lower()
         if any(marker in low for marker in _LOCKED_FILE_MARKERS):
+            setup_hint = get_setup_script_hint()
             raise UpdateError(
                 "Код обновлён, но файлы зависимостей заняты работающим процессом: "
-                "закрой StudyHub и запусти scripts\\setup.bat."
+                f"закрой StudyHub и запусти {setup_hint}."
             )
         raise UpdateError(f"pip install -e . failed: {redact_text(combined.strip()[:400])}")
 
@@ -255,6 +269,13 @@ def _extract_safe_zip_overlay(zip_bytes: bytes, root_dir: Path) -> int:
 
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(zf.read(info.filename))
+            if (
+                rel_path.parts
+                and rel_path.parts[0].lower() == "scripts"
+                and rel_path.suffix.lower() in (".sh", ".command")
+            ):
+                with contextlib.suppress(OSError):
+                    os.chmod(dest, 0o755)
             updated_count += 1
 
     return updated_count

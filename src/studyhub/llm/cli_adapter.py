@@ -1,4 +1,4 @@
-"""Windows-safe subprocess LLM adapter passing prompts strictly via UTF-8 stdin."""
+"""Cross-platform subprocess LLM adapter passing prompts strictly via UTF-8 stdin."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def _normalize_argv(
     whereas `--input-format text --output-format text --disable-slash-commands`
     reads the full UTF-8 prompt from stdin cleanly and exits with code 0.
     """
-    stem = Path(executable).stem.lower()
+    stem = Path(executable.replace("\\", "/")).stem.lower()
 
     if stem == "agy":
         normalized: list[str] = []
@@ -83,6 +83,17 @@ def _normalize_argv(
     return [executable, *args]
 
 
+def _extra_posix_bin_dirs(home_dir: Path | None = None) -> tuple[Path, ...]:
+    """Common user/Homebrew CLI bin directories not always present in launchd/systemd PATH."""
+    home = home_dir or Path.home()
+    return (
+        Path("/opt/homebrew/bin"),
+        Path("/usr/local/bin"),
+        home / ".local" / "bin",
+        home / ".npm-global" / "bin",
+    )
+
+
 class CLIAdapter(BaseLLMAdapter):
     """Runs an external LLM CLI (`agy -p`, `claude -p`, `codex exec`, etc.) via UTF-8 stdin."""
 
@@ -98,14 +109,21 @@ class CLIAdapter(BaseLLMAdapter):
         self.cwd = cwd
 
     def resolve_executable(self) -> Path | None:
-        """Resolve the configured CLI executable via PATH / explicit path."""
+        """Resolve the configured CLI executable via explicit path, PATH, or POSIX bin dirs."""
         tokens = _split_command(self.command)
         first = tokens[0]
         candidate = Path(first)
         if candidate.is_file():
             return candidate.resolve()
         found = shutil.which(first)
-        return Path(found).resolve() if found else None
+        if found:
+            return Path(found).resolve()
+        if sys.platform != "win32" and "/" not in first and "\\" not in first:
+            for directory in _extra_posix_bin_dirs():
+                probe = directory / first
+                if probe.is_file() and os.access(probe, os.X_OK):
+                    return probe.resolve()
+        return None
 
     def build_argv(self, *, timeout_seconds: int | None = None) -> list[str]:
         """Resolve executable and build normalized argv list (never embedding the prompt)."""
