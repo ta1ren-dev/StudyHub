@@ -1,27 +1,42 @@
 # ==============================================================================
-# StudyHub — User settings template (config.example.yaml)
-# Copy this file to config.yaml and adjust for your university & preferences.
+# StudyHub — Local user settings (config.yaml)
+# Copy to config.yaml and fill in your university settings.
 # Secrets (tokens, passwords, chat IDs) MUST stay in .env, never here.
 # ==============================================================================
 
-timezone: "Europe/Moscow"
+timezone: "Asia/Tomsk"
 
 moodle:
-  base_url: "https://moodle.example.edu"
+  base_url: "https://lms.tsu.ru"
   service: "moodle_mobile_app"
-  poll_interval_minutes: 15
-  # Optional friendly aliases -> exact Moodle course names or IDs
+  poll_interval_minutes: 15       # Проверка сообщений/объявлений Moodle (мин)
+  file_poll_interval_minutes: 60  # Проверка новых/измененных файлов курсов (мин)
+  active_only: true               # Опрашивать только активные курсы текущего семестра
+  tracked_courses: []             # Опциональный белый список (ID, названия или алиасы)
+  ignored_courses: []             # Опциональный черный список (ID или названия)
+  request_timeout_seconds: 20
+  # Optional friendly aliases -> exact Moodle course names or numeric course IDs
   course_aliases: {}
 
 schedule:
   source: "uni_web"
-  api_url: "https://schedule.example.edu/api/schedule"
-  group_id: "YOUR_GROUP_ID"
-  horizon_days: 14          # 14–30 days for output/schedule_agent.json
-  optional_blocks_time: false  # false = optional classes do not block agent time
+  api_url: "https://intime.tsu.ru/api/web/v1/schedule/group"
+  group_id: "<your-intime-group-uuid>"  # Пример (группа 932501): 700fdf13-3b8c-11f0-9dca-6cb3110a6d8e
+  horizon_days: 14                      # 14–30 days for output/schedule_agent.json
+  optional_blocks_time: false           # false = optional classes do not block agent time
+  request_timeout_seconds: 15
+  subgroups:
+    default: "а"                        # Базовая подгруппа ("а", "б" или null — показывать все)
+    by_subject:                         # Переопределения (ключ = подстрока/regex предмета)
+      "Иностранный язык": "а"           # Пример: "а" или "б4"
+      "физической культуре": "Ф"        # "Ф" — оставить физру из InTime; "none" — скрыть
+    unmatched_policy: "keep_and_warn"   # "keep_and_warn" | "drop_and_warn"
+  pe_group: null                        # Резерв под Этап 2 (группа/секция физкультуры из ВК)
 
 monitor:
   morning_digest_time: "07:30"
+  deadline_horizon_days: 7
+  file_changes_window_hours: 24
   # Layer 1 instant keyword alerts (0 LLM tokens)
   urgent_keywords:
     - "отмен"
@@ -35,13 +50,16 @@ monitor:
 notifiers:
   telegram:
     enabled: true
+    # Optional reverse-proxy mirror (e.g. personal Cloudflare Worker) if api.telegram.org is blocked
+    api_base_url: "https://api.telegram.org"
   win_toast:
     enabled: true
 
 llm:
   enabled: true
-  provider: "cli"           # "cli" or "mock"
-  cli_command: "agy -p"     # Supported examples: "agy -p", "claude -p", "codex exec"
+  provider: "cli"                 # "cli" or "mock"
+  # Supported: "agy -p" (auto-normalized to UTF-8 stdin text mode), "claude -p", "codex exec"
+  cli_command: "agy -p"
   timeout_seconds: 120
 
 bundler:

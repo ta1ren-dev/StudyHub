@@ -104,3 +104,12 @@ Keep interfaces clean so these future plugins drop in without refactoring the co
 - `src/studyhub/notifiers/ics_export.py` and `ticktick.py` — implementing `BaseNotifier` / calendar exporter.
 - `src/studyhub/monitor/escalator.py` — progressive deadline reminders checking Moodle submission status.
 - `src/studyhub/mcp_server.py` — thin optional FastMCP wrapper exposing core CLI tools to external MCP clients (e.g., Claude Desktop).
+
+## 7. Natural-Language Workflow Routing
+
+Users should NOT have to memorize slash commands. When a user sends a free-form request matching either intent below, automatically follow the corresponding workflow file in `.agent/workflows/`:
+
+- **Study Collector (`.agent/workflows/study-collector.md`):** Trigger on requests to prepare for a subject/exam/lab, gather course materials, create NotebookLM bundles, or draft a study plan (e.g., *«Готовлюсь к диффурам, выдай справочный»*, *«Собери материалы по БД»*, *«Обнови файлы по ООП и сделай план подготовки»*).
+- **Schedule Overrides (`.agent/workflows/schedule-override.md`):** Trigger on requests to cancel, move, skip, mark optional/mandatory, or add classes — single-date, multi-week queues, or recurring rules (e.g., *«Завтра вторую пару отменили»*, *«В субботу можно не идти»*, *«Перенесли диффуры на пятницу в 302»*, *«По вторникам на физру не хожу до конца семестра»*).
+- **Deferred Courses Activation (`state/deferred_courses.yaml`):** When a deferred subject appears in `output/schedule_agent.json` or the user asks to enable/activate a course (e.g., *«Включи методы оптимизации в список»*, *«Появилась архитектура выч. систем, добавь её»*), read `state/deferred_courses.yaml`, move its `id` and `aliases` into `config.yaml` (`moodle.tracked_courses` and `moodle.course_aliases`), remove it from `state/deferred_courses.yaml`, and run `studyhub monitor run --bootstrap` (or `studyhub fetch --course <id>`).
+

@@ -1,0 +1,15 @@
+# ==============================================================================
+# StudyHub — Deferred Moodle courses catalog (state/deferred_courses.example.yaml)
+# Copy to state/deferred_courses.yaml.
+# When a subject appears in your schedule or you ask the agent to enable it,
+# the agent pulls its Moodle ID and aliases from here into config.yaml.
+# ==============================================================================
+
+deferred_courses:
+  - id: 9300
+    name: "Пример: Методы оптимизации и исследование операций"
+    schedule_match: "Методы оптимизации"
+    aliases:
+      - "оптимизация"
+      - "моио"
+    note: "Включить, когда предмет появится в расписании"

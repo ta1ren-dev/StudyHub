@@ -3,22 +3,40 @@
 # Copy to state/schedule_overrides.yaml and customize.
 #
 # Safety ("PE Trap" prevention):
-#   Every recurring rule MUST include `match_subject` (substring/regex anchor).
-#   If the university replaces the class in that slot with another subject,
-#   the rule is automatically deactivated and a high-priority warning is sent.
+#   Every recurring rule MUST include `match_subject` (case-insensitive regex/substring).
+#   If the university replaces the class in that slot (`weekday` + `start_time`)
+#   with another subject, the rule is ignored for that slot, the real class stays
+#   visible, and a high-priority warning alert is emitted.
 # ==============================================================================
 
 recurring_rules:
   - id: "pe-tuesday-skip"
-    weekday: "tuesday"                    # monday .. sunday
-    start_time: "09:00"                   # HH:MM slot anchor (optional)
-    match_subject: "Физическая культура"  # REQUIRED substring/regex anchor
-    status: "skip"                        # mandatory | normal | optional | skip
-    valid_until: "2027-05-31"             # Optional YYYY-MM-DD expiry
+    enabled: true
+    weekday: "tuesday"                      # monday .. sunday
+    start_time: "10:35"                     # HH:MM slot anchor (optional, TSU 2nd pair = 10:35)
+    match_subject: "физической культуре"    # REQUIRED case-insensitive substring/regex anchor
+    # match_type: "practice"                # Optional: lecture | practice | lab | other
+    status: "skip"                          # mandatory | normal | optional | skip
+    valid_until: "2027-05-31"               # Optional YYYY-MM-DD expiry
     note: "Пример: хожу на секцию в другое время"
 
 queue:
-  - date: "2027-02-15"                    # YYYY-MM-DD (auto-ignored after date passes)
+  - date: "2027-02-15"                      # YYYY-MM-DD (auto-ignored after date passes)
     match_subject: "Математический анализ"
-    status: "optional"                    # mandatory | normal | optional | skip
+    # start_time: "14:45"                   # Optional disambiguator if 2 classes of same subject
+    # match_type: "practice"                # Optional: lecture | practice | lab | other
+    status: "optional"                      # mandatory | normal | optional | skip
+    # room_override: "302 (2)"              # Optional temporary room change
     note: "Пример: перенос или необязательное занятие"
+
+# Optional extra / rescheduled classes not yet reflected in InTime:
+custom_events: []
+#  - date: "2027-02-16"
+#    start_time: "14:45"
+#    end_time: "16:20"
+#    subject: "Дифференциальные и разностные уравнения"
+#    type: "practice"
+#    room: "302 (2)"
+#    teacher: "Поддубный Василий Васильевич"
+#    status: "mandatory"
+#    note: "Перенос с пятницы"
