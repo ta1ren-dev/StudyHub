@@ -1,0 +1,79 @@
+name: Update TSU PE Schedule Feed
+
+on:
+  schedule:
+    # Daily at 01:30 UTC (08:30 Asia/Tomsk)
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-pe-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install StudyHub (headless deps)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-deps -e .
+          pip install httpx openpyxl pydantic pydantic-settings PyYAML typer tzdata
+
+      - name: Build unfiltered pe_feed.json (0 LLM tokens)
+        env:
+          VK_ACCESS_TOKEN: ${{ secrets.VK_ACCESS_TOKEN }}
+        run: |
+          studyhub pe build-feed --domain sportclubtsu --output /tmp/pe_feed.json
+
+      - name: Commit pe_feed.json to dedicated pe-feed branch (only if changed)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin pe-feed >/dev/null 2>&1; then
+            git fetch origin pe-feed
+            git checkout -B pe-feed origin/pe-feed
+          else
+            git checkout --orphan pe-feed
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          # Compare ignoring generated_at_iso timestamp so unchanged schedules do not create noisy commits
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          new_data = json.loads(Path("/tmp/pe_feed.json").read_text(encoding="utf-8"))
+          old_path = Path("pe_feed.json")
+          changed = True
+          if old_path.is_file():
+              old_data = json.loads(old_path.read_text(encoding="utf-8"))
+              old_cmp = {k: v for k, v in old_data.items() if k != "generated_at_iso"}
+              new_cmp = {k: v for k, v in new_data.items() if k != "generated_at_iso"}
+              changed = old_cmp != new_cmp
+
+          if changed:
+              old_path.write_text(
+                  json.dumps(new_data, ensure_ascii=False, indent=2) + "\n",
+                  encoding="utf-8",
+              )
+              print("PE_FEED_CHANGED=true")
+          else:
+              print("PE_FEED_CHANGED=false")
+          PY
+
+          if [ -n "$(git status --porcelain pe_feed.json)" ]; then
+            git add pe_feed.json
+            git commit -m "chore(pe-feed): update TSU PE schedule feed"
+            git push origin pe-feed
+          else
+            echo "No changes in PE schedule feed; skipping push."
+          fi

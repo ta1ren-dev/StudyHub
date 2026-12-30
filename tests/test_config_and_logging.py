@@ -30,7 +30,6 @@ def test_load_settings_and_example_template_valid(
     assert bundle.config.moodle.active_only is True
     assert bundle.config.moodle.file_poll_interval_minutes == 60
     assert bundle.config.schedule.subgroups.default == "а"
-    assert bundle.config.schedule.pe_group is None
 
     summary = bundle.secrets.presence_summary()
     assert summary["MOODLE_TOKEN"] is True

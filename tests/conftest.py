@@ -4,7 +4,21 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def _block_live_network_in_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevent accidental live HTTP requests in pytest (httpx.MockTransport still works)."""
+
+    def _forbid_network(self: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        raise RuntimeError(
+            f"Live network request blocked in pytest: {request.method} {request.url}. "
+            "Use httpx.MockTransport or disable external polling in test config."
+        )
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", _forbid_network)
 
 
 @pytest.fixture
@@ -24,6 +38,7 @@ def isolated_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "MOODLE_TOKEN",
         "TELEGRAM_BOT_TOKEN",
         "TELEGRAM_CHAT_ID",
+        "TELEGRAM_PROXY_SECRET",
         "VK_ACCESS_TOKEN",
         "TICKTICK_API_TOKEN",
     ):
@@ -49,8 +64,11 @@ schedule:
   subgroups:
     default: "а"
     by_subject:
-      "физической культуре": "Ф"
-  pe_group: null
+      "физической культуре": "none"
+monitor:
+  auto_vacation: false
+updates:
+  enabled: false
 llm:
   enabled: true
   provider: "mock"

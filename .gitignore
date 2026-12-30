@@ -42,6 +42,7 @@ htmlcov/
 *.tmp
 
 # OS & IDE artifacts
+StudyHub.lnk
 Thumbs.db
 Desktop.ini
 .DS_Store

@@ -1,0 +1,43 @@
+"""Native Windows desktop GUI (`studyhub ui`) and testable backend helpers."""
+
+from studyhub.ui.helpers import (
+    KNOWN_PE_DEPARTMENTS,
+    LLM_PRESETS,
+    DiagnosticItem,
+    InTimeGroupMatch,
+    NewSemesterReport,
+    decode_moodle_launch_token,
+    detect_available_llm_clis,
+    detect_telegram_chat_id,
+    ensure_onboarding_files,
+    is_background_tasks_active,
+    match_llm_preset,
+    merge_write_env_file,
+    read_env_file,
+    reset_for_new_semester,
+    run_diagnostics,
+    save_app_config,
+    search_intime_group,
+    validate_pe_settings,
+)
+
+__all__ = [
+    "KNOWN_PE_DEPARTMENTS",
+    "LLM_PRESETS",
+    "DiagnosticItem",
+    "InTimeGroupMatch",
+    "NewSemesterReport",
+    "decode_moodle_launch_token",
+    "detect_available_llm_clis",
+    "detect_telegram_chat_id",
+    "ensure_onboarding_files",
+    "is_background_tasks_active",
+    "match_llm_preset",
+    "merge_write_env_file",
+    "read_env_file",
+    "reset_for_new_semester",
+    "run_diagnostics",
+    "save_app_config",
+    "search_intime_group",
+    "validate_pe_settings",
+]

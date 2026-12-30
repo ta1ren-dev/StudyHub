@@ -161,5 +161,7 @@ class MoodleDeadlineEvent(BaseModel):
     course_name: str = ""
     due_timestamp: int
     modulename: str = ""
+    instance: int | None = None
+    cmid: int | None = None
     overdue: bool = False
     url: str | None = None

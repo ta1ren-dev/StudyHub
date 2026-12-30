@@ -43,29 +43,49 @@ def load_bundle_plan(plan_path: Path) -> BundlePlan:
     return BundlePlan.model_validate(raw)
 
 
+def _safe_path_inside_course(course_root: Path, candidate: Path) -> Path | None:
+    """Resolve candidate and ensure it strictly stays inside course_root (anti path-traversal)."""
+    try:
+        resolved = candidate.resolve()
+        resolved.relative_to(course_root)
+    except (OSError, ValueError):
+        return None
+    return resolved if resolved.is_file() else None
+
+
 def _resolve_manifest_entry(
     ref: str,
     manifest: CourseManifest | None,
     course_dir: Path,
 ) -> tuple[Path | None, ManifestFileEntry | None]:
+    course_root = course_dir.resolve()
     ref_norm = ref.strip().replace("\\", "/")
+    if not ref_norm:
+        return None, None
+
     if manifest is not None:
         for entry in manifest.files:
             if ref_norm in (entry.id, entry.raw_rel_path, entry.filename):
-                return course_dir / entry.raw_rel_path, entry
+                safe = _safe_path_inside_course(course_root, course_dir / entry.raw_rel_path)
+                if safe is not None:
+                    return safe, entry
         # Case-insensitive fallback on filename / raw_rel_path
         ref_low = ref_norm.lower()
         for entry in manifest.files:
             if ref_low in (entry.raw_rel_path.lower(), entry.filename.lower()):
-                return course_dir / entry.raw_rel_path, entry
+                safe = _safe_path_inside_course(course_root, course_dir / entry.raw_rel_path)
+                if safe is not None:
+                    return safe, entry
 
-    # Direct relative path fallback inside course_dir or course_dir/raw
-    direct = course_dir / ref_norm
-    if direct.is_file():
-        return direct, None
-    in_raw = course_dir / "raw" / ref_norm
-    if in_raw.is_file():
-        return in_raw, None
+    # Direct relative path fallback strictly constrained within course_dir
+    if Path(ref_norm).is_absolute():
+        return None, None
+    safe_direct = _safe_path_inside_course(course_root, course_dir / ref_norm)
+    if safe_direct is not None:
+        return safe_direct, None
+    safe_raw = _safe_path_inside_course(course_root, course_dir / "raw" / ref_norm)
+    if safe_raw is not None:
+        return safe_raw, None
     return None, None
 
 

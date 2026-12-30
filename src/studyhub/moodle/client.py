@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import logging
 import re
 import time
@@ -27,6 +28,7 @@ logger = logging.getLogger("studyhub.moodle.client")
 
 _FORUM_DISCUSS_RE = re.compile(r"discuss\.php\?[^#]*\bd=(\d+)", re.IGNORECASE)
 _FORUM_POST_ANCHOR_RE = re.compile(r"#p(\d+)", re.IGNORECASE)
+_MOD_VIEW_CMID_RE = re.compile(r"/mod/[a-z0-9_]+/view\.php\?[^#]*\bid=(\d+)", re.IGNORECASE)
 
 
 class MoodleAPIError(RuntimeError):
@@ -511,16 +513,27 @@ class MoodleClient:
             if not isinstance(ev, dict) or ev.get("id") is None:
                 continue
             course_obj = ev.get("course") if isinstance(ev.get("course"), dict) else {}
+            url_str = str(ev.get("url") or "").strip() or None
+            inst_raw = ev.get("instance")
+            inst_id = int(inst_raw) if inst_raw is not None else None
+            cmid_raw = ev.get("cmid")
+            cmid_val = int(cmid_raw) if cmid_raw is not None else None
+            if cmid_val is None and url_str:
+                cm_match = _MOD_VIEW_CMID_RE.search(url_str)
+                if cm_match:
+                    cmid_val = int(cm_match.group(1))
             events.append(
                 MoodleDeadlineEvent(
                     id=int(ev["id"]),
-                    name=str(ev.get("name") or "").strip(),
+                    name=html.unescape(str(ev.get("name") or "")).strip(),
                     course_id=int(course_obj["id"]) if course_obj.get("id") is not None else None,
-                    course_name=str(course_obj.get("fullname") or "").strip(),
+                    course_name=html.unescape(str(course_obj.get("fullname") or "")).strip(),
                     due_timestamp=int(ev.get("timesort") or ev.get("timestart") or 0),
                     modulename=str(ev.get("modulename") or "").strip(),
+                    instance=inst_id,
+                    cmid=cmid_val,
                     overdue=bool(ev.get("overdue", False)),
-                    url=str(ev.get("url") or "").strip() or None,
+                    url=url_str,
                 )
             )
         events.sort(key=lambda e: (e.due_timestamp, e.id))

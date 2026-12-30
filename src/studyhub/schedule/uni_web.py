@@ -497,15 +497,23 @@ class InTimeScheduleSource(BaseScheduleSource):
             raise ScheduleFetchError(
                 f"No cached schedule found at {self._cache_path} and upstream is unavailable."
             )
-        raw = json.loads(self._cache_path.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(self._cache_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ScheduleFetchError(
+                f"Corrupted schedule cache at {self._cache_path}: {exc}"
+            ) from exc
         # Support both wrapped cache format and direct InTime JSON (e.g. sample fixture).
         if isinstance(raw, dict) and "payload" in raw and isinstance(raw["payload"], dict):
             fetched_iso = raw.get("fetched_at_iso")
-            fetched_at = (
-                datetime.fromisoformat(fetched_iso)
-                if isinstance(fetched_iso, str)
-                else datetime.now(self._tz)
-            )
+            try:
+                fetched_at = (
+                    datetime.fromisoformat(fetched_iso)
+                    if isinstance(fetched_iso, str)
+                    else datetime.now(self._tz)
+                )
+            except ValueError:
+                fetched_at = datetime.now(self._tz)
             return raw["payload"], fetched_at
         if isinstance(raw, dict) and "grid" in raw:
             return raw, datetime.now(self._tz)

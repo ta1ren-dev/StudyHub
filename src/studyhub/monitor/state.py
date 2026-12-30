@@ -93,9 +93,13 @@ class MonitorLock:
         lock_path: Path,
         *,
         stale_seconds: int = DEFAULT_LOCK_STALE_SECONDS,
+        wait_seconds: float = 0.0,
+        poll_interval_seconds: float = 0.2,
     ) -> None:
         self._lock_path = lock_path
         self._stale_seconds = stale_seconds
+        self._wait_seconds = max(0.0, wait_seconds)
+        self._poll_interval = max(0.05, poll_interval_seconds)
         self._acquired = False
 
     def _is_lock_stale(self) -> bool:
@@ -117,7 +121,10 @@ class MonitorLock:
 
     def acquire(self) -> None:
         self._lock_path.parent.mkdir(parents=True, exist_ok=True)
-        for _attempt in range(2):
+        deadline = time.monotonic() + self._wait_seconds
+        attempts = 0
+        while True:
+            attempts += 1
             try:
                 fd = os.open(
                     str(self._lock_path),
@@ -137,11 +144,14 @@ class MonitorLock:
                     )
                     with contextlib.suppress(OSError):
                         self._lock_path.unlink()
+                    if attempts <= 2:
+                        continue
+                if time.monotonic() < deadline:
+                    time.sleep(self._poll_interval)
                     continue
                 raise MonitorLockError(
                     f"Another StudyHub monitor tick holds active lock: {self._lock_path}"
                 ) from None
-        raise MonitorLockError(f"Unable to acquire monitor lock: {self._lock_path}")
 
     def release(self) -> None:
         if self._acquired:
@@ -174,6 +184,11 @@ class MonitorState(BaseModel):
     bootstrapped_at_iso: str | None = None
     last_poll_iso: str | None = None
     last_file_poll_iso: str | None = None
+    last_pe_poll_iso: str | None = None
+    last_update_check_iso: str | None = None
+    notified_update_sha: str | None = None
+    auto_vacation_active: bool = False
+    last_vacation_check_iso: str | None = None
     last_digest_date: str | None = None
     seen_message_ids: list[str] = Field(default_factory=list)
     seen_canonical_refs: list[str] = Field(default_factory=list)

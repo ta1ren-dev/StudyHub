@@ -4,10 +4,11 @@
 
 StudyHub is a local, modular study automation toolkit for Windows 10 (Python 3.11+).
 
-**Zero-Token-First Rule:** Polling, Moodle file downloads, SHA-256 diffing, schedule merging, morning digest generation, keyword alerts, and Markdown bundling MUST run in pure Python for **0 LLM tokens**. An LLM is invoked ONLY for:
+**Zero-Token-First Rule:** Polling, Moodle file downloads, SHA-256 diffing, schedule merging, PE `.xlsx` parsing, deadline merging, morning digest generation, keyword alerts, PNG grid rendering, and Markdown bundling MUST run in pure Python for **0 LLM tokens**. An LLM is invoked ONLY for:
 
-1. Event-driven semantic triage of newly arrived Moodle announcements/messages.
-2. On-demand "Study Collector" sessions (choosing which files to bundle and writing a study plan).
+1. Event-driven semantic triage of newly arrived Moodle announcements/messages (optional; disabled by default when `llm.enabled: false`).
+2. On-demand "Study Collector" and planning sessions (choosing which files to bundle, writing `plan.md`, auditing deadlines).
+3. Rare optional fallback parsing of an unexpected TSU PE `.xlsx` layout when the primary Python parser returns 0 slots (never invoked in CI `pe build-feed`).
 
 ## 2. Target Repository Layout
 
@@ -23,31 +24,44 @@ StudyHub/
 ├── config.yaml                  # Real user settings (GITIGNORED)
 ├── docs/
 │   └── sample_schedule_response.json
+├── .github/workflows/
+│   └── update_pe_feed.yml       # Daily 0-token CI job publishing shared pe_feed.json to pe-feed branch
 ├── src/
 │   └── studyhub/
-│       ├── cli.py               # Entry point (Typer/Click): fetch, bundle, monitor, schedule, digest
-│       ├── config.py            # Pydantic Settings loader (.env + config.yaml)
+│       ├── cli.py               # Entry point (Typer): fetch, bundle, monitor, schedule, pe, deadline, plan, digest, update, ui
+│       ├── config.py            # Pydantic Settings loader (.env + config.yaml) + URL secret extraction
+│       ├── updater.py           # 0-token GitHub version checker + safe git pull / ZIP overlay updater
 │       ├── moodle/              # Moodle Mobile Web Services REST client + file sync + hash/text diff
 │       ├── schedule/
 │       │   ├── base.py          # Abstract BaseScheduleSource
-│       │   ├── uni_web.py       # Primary university web API parser
+│       │   ├── uni_web.py       # Primary university web API (InTime) parser + subgroup filtering
+│       │   ├── vk_pe_xlsx.py    # TSU PE .xlsx parser (regular + extra), PEFeed, VK/Feed sync, tracker & merger
 │       │   ├── overrides.py     # Anchor-checked recurring rules + dated queue engine
-│       │   └── exporter.py      # Renders output/schedule_human.md & output/schedule_agent.json
+│       │   ├── gaps.py          # TSU 1-7 bell grid + interior gap ("Окно") & PE slot matcher
+│       │   ├── grid_renderer.py # Weekly schedule_grid.md & dark-theme schedule_grid.png (lazy PIL)
+│       │   └── exporter.py      # Renders schedule_human.md, schedule_grid.md/.png & schedule_agent.json
+│       ├── deadlines/           # Manual deadlines, Moodle assign/calendar dedup, suspicious audit & plan context
+│       ├── monitor/             # MonitorLock, state persistence, content-hash dedup, 2-layer triage, digest, runner
 │       ├── bundler/             # Extractors (pymupdf, python-docx, python-pptx) -> NotebookLM .md bundles
 │       ├── notifiers/
-│       │   ├── base.py          # Abstract BaseNotifier
-│       │   ├── telegram.py      # Telegram Bot API notifier
-│       │   └── win_toast.py     # Windows 10 native Toast notifier
-│       └── llm/
-│           ├── base.py          # Abstract BaseLLMAdapter
-│           ├── cli_adapter.py   # Subprocess adapter for `agy -p`, `claude -p`, `codex exec`
-│           └── mock_adapter.py  # Deterministic mock for tests & --no-llm mode
-├── scripts/                     # PowerShell helpers for Windows Task Scheduler (never auto-executed)
+│       │   ├── base.py          # Abstract BaseNotifier + multi-window quiet hours helpers
+│       │   ├── telegram.py      # Telegram Bot API notifier (HTML, per-chunk 400 fallback, HTTP/SOCKS5/Worker proxy, media)
+│       │   └── win_toast.py     # Windows 10 native WinRT Toast notifier (zero console flash)
+│       ├── llm/
+│       │   ├── base.py          # Abstract BaseLLMAdapter
+│       │   ├── cli_adapter.py   # Subprocess adapter for `agy -p`, `claude -p`, `codex exec`, `gemini -p`
+│       │   └── mock_adapter.py  # Deterministic mock for tests & --no-llm mode
+│       └── ui/
+│           ├── helpers.py       # Pure-Python GUI helpers (onboarding, .env merge, diagnostics, group/chat lookup, PE validator)
+│           └── app.py           # 7-tab native Windows desktop GUI (`customtkinter`)
+├── scripts/
+│   ├── install_tasks.ps1        # PowerShell Task Scheduler installer/uninstaller (never auto-run by AI agents)
+│   └── setup.bat                # 1-click Windows venv setup, shortcut creator & GUI launcher
 ├── .agent/workflows/            # Antigravity workflow definitions
 ├── state/                       # Runtime caches & overrides (GITIGNORED, keep *.example.* in repo)
-├── output/                      # schedule_human.md, schedule_agent.json (GITIGNORED)
+├── output/                      # schedule_human.md, schedule_grid.md/.png, schedule_agent.json (GITIGNORED)
 ├── courses/                     # Per-course raw/, bundles/, plan.md (GITIGNORED)
-└── tests/                       # Unit tests using mocked HTTP and mock LLM adapter
+└── tests/                       # Offline-hermetic unit & regression tests + tests/fixtures/*.xlsx
 ```
 
 ## 3. Hard Security & Portability Invariants
@@ -56,7 +70,7 @@ StudyHub/
 2. **Never Leak `.env` or Tokens in Logs/URLs:** Do not echo, log, or print raw values from `.env` to stdout, log files, exception tracebacks, or notifications. For Moodle REST API requests, send `wstoken` **exclusively in the HTTP POST body** (never in URL query strings like `?wstoken=...`). Install a secret-redaction filter on all loggers and error handlers so tokens are masked even on network/HTTP failures.
 3. **Verify Moodle Auth Early:** Before building the full Moodle client, confirm that the target university exposes `moodle_mobile_app` security keys; if disabled by the university, document and isolate an alternative auth strategy inside `src/studyhub/moodle/`.
 4. **No Live LLM Calls in Tests:** Tests MUST use `mock_adapter.py`. All CLI commands that can call an LLM MUST support `--no-llm` and `--dry-run`.
-5. **No Silent OS Mutations:** Never run `schtasks /create` directly during development. Generate reviewable PowerShell scripts under `scripts/` and instruct the user how to run them after verification.
+5. **No Silent OS Mutations by AI Agents:** AI agents MUST NEVER run `schtasks /create`, `scripts/install_tasks.ps1`, or `scripts/setup.bat` automatically during development. Generate reviewable scripts under `scripts/` and let the user run them manually or via the explicit «Работа в фоне» switch in the desktop GUI.
 
 ## 4. Domain & Data Contracts
 
@@ -71,8 +85,9 @@ StudyHub/
 
 Every schedule rebuild must output a strict, schema-validated JSON covering the next 14–30 days with:
 
-- `generated_at_iso`, `timezone`, `group_id`
-- `events[]`: `id`, `start_iso`, `end_iso`, `subject`, `type` (`lecture`/`practice`/`lab`/`other`), `room`, `teacher`, `status` (`mandatory | normal | optional | skip`), `blocks_time` (bool: `false` for `skip`, configurable for `optional`), `source`, `override_note`.
+- `generated_at_iso`, `timezone`, `group_id`, `horizon_days`, `is_stale`, `stale_warning`
+- `events[]`: `id`, `start_iso`, `end_iso`, `subject`, `type` (`lecture`/`practice`/`lab`/`other`), `room`, `teacher`, `status` (`mandatory | normal | optional | skip`), `blocks_time` (bool: `false` for `skip`, configurable for `optional`), `source`, `override_note`, `pe_meta` (`null` or `{is_preferred_teacher, mode, department, weekly_done, weekly_quota, semester_done, semester_target}` for conflict-free PE windows).
+- Synthetic `Окно` gap rows are strictly human-view only (`schedule_human.md`, `schedule_grid.md/.png`, `digest`) and MUST NEVER appear inside `output/schedule_agent.json`.
 
 ### 4.3 Smart Bundling Contract (LLM Decides, Python Executes)
 
@@ -82,9 +97,9 @@ Every schedule rebuild must output a strict, schema-validated JSON covering the 
 
 ### 4.4 Event-Driven Message Triage
 
-1. Poll Moodle messages/forum announcements every 15–20 minutes (0 tokens if no new IDs).
-2. **Layer 1 (Instant, 0 tokens):** Regex/keyword check against configurable urgent words (`отмен`, `перенос`, `срочно`, `дедлайн`, `экзамен`, `зачет`, `аудитор`). Matches trigger immediate Telegram + Windows Toast alerts.
-3. **Layer 2 (Semantic, LLM Adapter):** Send only newly arrived messages to the configured LLM adapter with a strict JSON output schema (`priority: CRITICAL|ACTION|NOISE`, `summary`, `suggested_override_yaml | null`). Strip ANSI/noise around JSON markers safely.
+1. Poll Moodle messages/forum announcements every 15–20 minutes (0 tokens if no new IDs) with 72-hour content-hash deduplication before Layer 1 and Layer 2.
+2. **Layer 1 (Instant, 0 tokens):** Case-insensitive keyword/regex check against configurable urgent words (`отмен`, `перенес`, `срочно`, `дедлайн`, `экзамен`, `зачет`, `зачёт`, `аудитор`, `каб.`, `корп`). Matches trigger immediate Telegram + Windows Toast alerts.
+3. **Layer 2 (Semantic, LLM Adapter, optional):** When `llm.enabled: true`, send newly arrived messages in one batched JSON call (circuit breaker at `> 15` items) with schema (`priority: CRITICAL|ACTION|NOISE`, `summary`, `suggested_override_yaml | null`). When `llm.enabled: false` (or `--no-llm`), send a single compact grouped summary for remaining non-Layer-1 messages so users without an AI CLI never lose announcements.
 
 ## 5. Windows 10 Engineering Rules, Resilience & Tooling
 
@@ -96,20 +111,26 @@ Every schedule rebuild must output a strict, schema-validated JSON covering the 
 - **Packaging & Dev Commands:** Use `pyproject.toml` (`src/` layout) exposing `[project.scripts] studyhub = "studyhub.cli:app"`. Manage environments with `uv` (or `python -m venv .venv` + `pip install -e ".[dev]"`). Standard verification commands: `pytest` and `ruff check src tests`.
 - **Definition of Done (for Agents):** Before concluding any change, run `pytest` and `ruff check`, confirm `git status` / `git diff` contains no secrets or runtime artifacts, and sync `*.example.*` templates if any config or override schema changed.
 
-## 6. Architecture for Deferred (Stage 2) Modules
+## 6. Architecture for Deferred (Stage 3) Modules
 
 Keep interfaces clean so these future plugins drop in without refactoring the core:
 
-- `src/studyhub/schedule/vk_pe_xlsx.py` — VK group parser + `.xlsx` PE schedule extractor implementing `BaseScheduleSource`.
 - `src/studyhub/notifiers/ics_export.py` and `ticktick.py` — implementing `BaseNotifier` / calendar exporter.
 - `src/studyhub/monitor/escalator.py` — progressive deadline reminders checking Moodle submission status.
 - `src/studyhub/mcp_server.py` — thin optional FastMCP wrapper exposing core CLI tools to external MCP clients (e.g., Claude Desktop).
 
 ## 7. Natural-Language Workflow Routing
 
-Users should NOT have to memorize slash commands. When a user sends a free-form request matching either intent below, automatically follow the corresponding workflow file in `.agent/workflows/`:
+Users should NOT have to memorize slash commands. When a user sends a free-form request matching any intent below, automatically follow the corresponding workflow file in `.agent/workflows/`:
 
-- **Study Collector (`.agent/workflows/study-collector.md`):** Trigger on requests to prepare for a subject/exam/lab, gather course materials, create NotebookLM bundles, or draft a study plan (e.g., *«Готовлюсь к диффурам, выдай справочный»*, *«Собери материалы по БД»*, *«Обнови файлы по ООП и сделай план подготовки»*).
-- **Schedule Overrides (`.agent/workflows/schedule-override.md`):** Trigger on requests to cancel, move, skip, mark optional/mandatory, or add classes — single-date, multi-week queues, or recurring rules (e.g., *«Завтра вторую пару отменили»*, *«В субботу можно не идти»*, *«Перенесли диффуры на пятницу в 302»*, *«По вторникам на физру не хожу до конца семестра»*).
-- **Deferred Courses Activation (`state/deferred_courses.yaml`):** When a deferred subject appears in `output/schedule_agent.json` or the user asks to enable/activate a course (e.g., *«Включи методы оптимизации в список»*, *«Появилась архитектура выч. систем, добавь её»*), read `state/deferred_courses.yaml`, move its `id` and `aliases` into `config.yaml` (`moodle.tracked_courses` and `moodle.course_aliases`), remove it from `state/deferred_courses.yaml`, and run `studyhub monitor run --bootstrap` (or `studyhub fetch --course <id>`).
+| Intent / Example Phrases | Workflow File |
+| --- | --- |
+| Prepare for a subject/exam/lab, gather course materials, create NotebookLM bundles, draft a study plan, or check *"Что нового по предмету X с прошлого раза?"* (e.g., *«Готовлюсь к диффурам, выдай справочный»*, *«Собери материалы по БД»*) | `.agent/workflows/study-collector.md` |
+| Cancel, move, skip, mark optional/mandatory, or add classes — single-date, multi-week queues, or recurring rules (e.g., *«Завтра вторую пару отменили»*, *«В субботу можно не идти»*, *«Перенесли диффуры на пятницу в 302»*) | `.agent/workflows/schedule-override.md` |
+| Add a manual deadline, mark a deadline done, change/ignore Moodle deadlines, or audit old/undated Moodle tasks (e.g., *«Препод по БД сказал сдать лабу 4 до пятницы»*, *«Проверь подозрительные дедлайны»*, *«Закрыл лабу 2»*) | `.agent/workflows/deadline-manage.md` |
+| Log a PE visit, pick the 2 best PE windows for the week, set PE semester offset, or import a `.xlsx` PE schedule (e.g., *«Сегодня сходил на физру»*, *«Когда лучше сходить на ЛФК на этой неделе?»*) | `.agent/workflows/pe-assistant.md` |
+| Build a weekly study/attendance/deadline plan across free gaps (e.g., *«Прикинь план на неделю»*, *«Раскидай дедлайны и физру по окнам»*) | `.agent/workflows/weekly-plan.md` |
+| Check for or install StudyHub updates from GitHub (e.g., *«Обнови StudyHub»*, *«Проверь обновления»*) | Run `.\.venv\Scripts\studyhub.exe update --check-only` first, report the commit diff, and on confirmation run `.\.venv\Scripts\studyhub.exe update` (preserves `.env`, `config.yaml`, `state/`, `courses/`, `output/`). |
+| Reset semester overrides and PE counter for a new semester (e.g., *«Новый семестр»*, *«Сбрось данные прошлого семестра»*) | Confirm with the user, archive `schedule_overrides.yaml`, `deadline_overrides.yaml`, and `pe_tracker.json` via `reset_for_new_semester()` (or GUI «Другое → Новый семестр») without touching `.env`, then offer to pick new semester courses via `studyhub fetch --list-courses`. |
+| **Deferred Courses Activation (`state/deferred_courses.yaml`):** When a deferred subject appears in `output/schedule_agent.json` or the user asks to enable/activate a course (e.g., *«Включи методы оптимизации в список»*) | Read `state/deferred_courses.yaml`, move its `id` and `aliases` into `config.yaml` (`moodle.tracked_courses` and `moodle.course_aliases`), remove it from `state/deferred_courses.yaml`, and run `studyhub monitor run --bootstrap` (or `studyhub fetch --course <id>`). |
 

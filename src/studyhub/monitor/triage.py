@@ -39,14 +39,7 @@ class BatchTriageResponse(BaseModel):
     items: list[BatchTriageItem] = Field(default_factory=list)
 
 
-class TriageOutcome(BaseModel):
-    """Combined outcome of Layer 1 and Layer 2 triage."""
-
-    layer1_urgent: list[Layer1Match] = Field(default_factory=list)
-    layer2_results: list[BatchTriageItem] = Field(default_factory=list)
-    llm_invoked: bool = False
-    llm_error: str | None = None
-    circuit_breaker_tripped: bool = False
+_REGEX_META_CHARS = frozenset(r"\^$*+?[](){}|")
 
 
 def check_layer1_keywords(
@@ -58,6 +51,10 @@ def check_layer1_keywords(
     for kw in urgent_keywords:
         cleaned = kw.strip()
         if not cleaned:
+            continue
+        # Treat plain abbreviations (e.g. "каб.") literally so '.' doesn't match "декабрь".
+        if not any(ch in cleaned for ch in _REGEX_META_CHARS):
+            compiled.append((cleaned, re.compile(re.escape(cleaned), re.IGNORECASE)))
             continue
         try:
             compiled.append((cleaned, re.compile(cleaned, re.IGNORECASE)))
@@ -147,32 +144,3 @@ def run_layer2_batch_triage(
         err_msg = redact_text(str(exc))
         logger.error("Layer 2 LLM triage failed (graceful degradation): %s", err_msg)
         return [], True, err_msg, False
-
-
-def triage_incoming_items(
-    items: list[MoodleIncomingItem],
-    *,
-    urgent_keywords: list[str],
-    today_iso: str,
-    llm_adapter: BaseLLMAdapter | None = None,
-    enable_layer2: bool = True,
-    max_batch_size: int = MAX_LLM_BATCH_SIZE,
-) -> TriageOutcome:
-    """Run Layer 1 (instant, 0 tokens) and batched Layer 2 (1 LLM call + circuit breaker)."""
-    layer1 = check_layer1_keywords(items, urgent_keywords)
-    if not items or not enable_layer2 or llm_adapter is None:
-        return TriageOutcome(layer1_urgent=layer1)
-
-    l2_results, llm_invoked, llm_error, tripped = run_layer2_batch_triage(
-        items,
-        today_iso=today_iso,
-        llm_adapter=llm_adapter,
-        max_batch_size=max_batch_size,
-    )
-    return TriageOutcome(
-        layer1_urgent=layer1,
-        layer2_results=l2_results,
-        llm_invoked=llm_invoked,
-        llm_error=llm_error,
-        circuit_breaker_tripped=tripped,
-    )

@@ -1,0 +1,3 @@
+# Ensure Windows batch scripts always keep CRLF line endings across clones and ZIP downloads
+*.bat text eol=crlf
+*.cmd text eol=crlf

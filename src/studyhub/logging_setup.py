@@ -13,11 +13,11 @@ from urllib.parse import quote
 
 REDACTED = "[REDACTED]"
 
-_QUERY_TOKEN_RE = re.compile(r"([?&](?:ws)?token=)([^&\s'\"<>]+)", re.IGNORECASE)
+_QUERY_TOKEN_RE = re.compile(r"([?&](?:ws|access_)?token=)([^&\s'\"<>]+)", re.IGNORECASE)
 _TELEGRAM_BOT_URL_RE = re.compile(r"(bot)(\d{6,}:[A-Za-z0-9_-]{20,})")
 _KEY_VALUE_SECRET_RE = re.compile(
-    r"((?:wstoken|moodle_token|telegram_bot_token|vk_access_token|ticktick_api_token)"
-    r"\s*[=:]\s*['\"]?)([^'\"&\s,;]+)",
+    r"((?:wstoken|access_token|moodle_token|telegram_bot_token|telegram_proxy_secret"
+    r"|vk_access_token|ticktick_api_token)\s*[=:]\s*['\"]?)([^'\"&\s,;]+)",
     re.IGNORECASE,
 )
 

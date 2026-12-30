@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
+import httpx
 from pydantic import BaseModel, Field
 
 from studyhub.config import SettingsBundle
@@ -34,9 +35,14 @@ from studyhub.notifiers import BaseNotifier, NotificationMessage, build_notifier
 from studyhub.schedule import (
     AgentSchedule,
     BaseScheduleSource,
+    PEError,
     ScheduleFetchError,
+    VKWallClient,
+    load_pe_tracker,
+    sync_pe_from_source,
     sync_schedule,
 )
+from studyhub.updater import UpdateError, check_github_update
 
 logger = logging.getLogger("studyhub.monitor.runner")
 
@@ -46,6 +52,8 @@ class MonitorTickResult(BaseModel):
 
     bootstrapped: bool = False
     skipped_due_to_lock: bool = False
+    skipped_due_to_pause: bool = False
+    auto_vacation_active: bool = False
     new_messages_count: int = 0
     deduped_content_count: int = 0
     layer1_alerts_sent: int = 0
@@ -54,6 +62,10 @@ class MonitorTickResult(BaseModel):
     circuit_breaker_tripped: bool = False
     pe_trap_alerts_sent: int = 0
     schedule_diffs_sent: int = 0
+    pe_synced: bool = False
+    pe_alerts_sent: int = 0
+    update_checked: bool = False
+    update_alert_sent: bool = False
     files_scanned: bool = False
     file_changes_detected: int = 0
     errors: list[str] = Field(default_factory=list)
@@ -82,6 +94,7 @@ def _schedule_to_snapshot(schedule: AgentSchedule) -> dict[str, dict[str, str]]:
             "teacher": ev.teacher,
         }
         for ev in schedule.events
+        if ev.source != "vk_pe_xlsx"
     }
 
 
@@ -94,6 +107,10 @@ def _diff_schedule_snapshots(
     """Return list of (dedup_key, human_description) for meaningful upcoming schedule changes."""
     if not prev:
         return []
+    prev_max_date = max(
+        (info.get("start_iso", "")[:10] for info in prev.values()),
+        default="",
+    )
     diffs: list[tuple[str, str]] = []
     # Only report changes for classes starting at or after now (ignore past events rolling off).
     for ev_id, new_info in curr.items():
@@ -101,6 +118,10 @@ def _diff_schedule_snapshots(
             continue
         old_info = prev.get(ev_id)
         if old_info is None:
+            # Do not fire false "added class" alerts when the sliding T+14 horizon
+            # reveals a brand-new day beyond the previous snapshot's upper bound.
+            if prev_max_date and new_info["start_iso"][:10] > prev_max_date:
+                continue
             desc = (
                 f"Добавлена пара: {new_info['start_iso'][:16]} — "
                 f"{new_info['subject']} ({new_info['room'] or 'ауд. не указана'})"
@@ -154,6 +175,76 @@ def _should_poll_files(
         return (now - last_dt) >= timedelta(minutes=interval_minutes)
     except ValueError:
         return True
+
+
+def _should_poll_pe(
+    state: MonitorState,
+    *,
+    now: datetime,
+    interval_hours: int,
+    force_pe: bool,
+    is_bootstrap: bool,
+) -> bool:
+    if force_pe or is_bootstrap or not state.last_pe_poll_iso:
+        return True
+    try:
+        last_dt = datetime.fromisoformat(state.last_pe_poll_iso)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=now.tzinfo)
+        return (now - last_dt) >= timedelta(hours=interval_hours)
+    except ValueError:
+        return True
+
+
+def _should_check_updates(
+    state: MonitorState,
+    *,
+    now: datetime,
+    interval_hours: int,
+    is_bootstrap: bool,
+) -> bool:
+    if is_bootstrap or not state.last_update_check_iso:
+        return True
+    try:
+        last_dt = datetime.fromisoformat(state.last_update_check_iso)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=now.tzinfo)
+        return (now - last_dt) >= timedelta(hours=interval_hours)
+    except ValueError:
+        return True
+
+
+def _should_check_vacation(
+    state: MonitorState,
+    *,
+    now: datetime,
+    interval_hours: int = 24,
+) -> bool:
+    if not state.last_vacation_check_iso:
+        return True
+    try:
+        last_dt = datetime.fromisoformat(state.last_vacation_check_iso)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=now.tzinfo)
+        return (now - last_dt) >= timedelta(hours=interval_hours)
+    except ValueError:
+        return True
+
+
+def _has_active_class_within_days(
+    schedule: AgentSchedule,
+    *,
+    start_date: date,
+    days: int,
+) -> bool:
+    cutoff = start_date + timedelta(days=days - 1)
+    for ev in schedule.events:
+        if ev.source == "vk_pe_xlsx" or ev.status == "skip":
+            continue
+        ev_d = datetime.fromisoformat(ev.start_iso).date()
+        if start_date <= ev_d <= cutoff:
+            return True
+    return False
 
 
 def _filter_unseen_items(
@@ -237,12 +328,20 @@ def run_monitor_tick(
     no_llm: bool = False,
     dry_run: bool = False,
     force_files: bool = False,
+    force_pe: bool = False,
     schedule_source: BaseScheduleSource | None = None,
     moodle_client: MoodleClient | None = None,
     notifiers: list[BaseNotifier] | None = None,
     llm_adapter: BaseLLMAdapter | None = None,
+    pe_vk_client: VKWallClient | None = None,
+    pe_http_client: httpx.Client | None = None,
+    update_http_client: httpx.Client | None = None,
 ) -> MonitorTickResult:
     """Execute one event-driven StudyHub monitor tick (0 tokens when idle or bootstrapping)."""
+    if bundle.config.monitor.paused and not bootstrap:
+        logger.info("StudyHub monitor is paused (monitor.paused=true); skipping tick.")
+        return MonitorTickResult(skipped_due_to_pause=True)
+
     lock_path = bundle.paths.state_dir / "monitor.lock"
     lock: MonitorLock | None = None
     if not dry_run:
@@ -260,10 +359,14 @@ def run_monitor_tick(
             no_llm=no_llm,
             dry_run=dry_run,
             force_files=force_files,
+            force_pe=force_pe,
             schedule_source=schedule_source,
             moodle_client=moodle_client,
             notifiers=notifiers,
             llm_adapter=llm_adapter,
+            pe_vk_client=pe_vk_client,
+            pe_http_client=pe_http_client,
+            update_http_client=update_http_client,
         )
     finally:
         if lock is not None:
@@ -277,10 +380,14 @@ def _execute_tick(
     no_llm: bool,
     dry_run: bool,
     force_files: bool,
+    force_pe: bool,
     schedule_source: BaseScheduleSource | None,
     moodle_client: MoodleClient | None,
     notifiers: list[BaseNotifier] | None,
     llm_adapter: BaseLLMAdapter | None,
+    pe_vk_client: VKWallClient | None,
+    pe_http_client: httpx.Client | None,
+    update_http_client: httpx.Client | None,
 ) -> MonitorTickResult:
     tz = bundle.config.tzinfo
     now = datetime.now(tz)
@@ -290,14 +397,157 @@ def _execute_tick(
     state, state_existed = load_monitor_state(bundle.paths.monitor_state_file)
     is_bootstrap = bootstrap or (not state_existed)
     result = MonitorTickResult(bootstrapped=is_bootstrap)
-    active_notifiers = notifiers if notifiers is not None else build_notifiers(bundle)
+    active_notifiers = notifiers if notifiers is not None else build_notifiers(bundle, now=now)
     sent_keys = set(state.sent_alert_keys)
+
+    # ------------------------------------------------------------------
+    # Auto-vacation check (14-day lookahead; wakes 7 days before classes)
+    # ------------------------------------------------------------------
+    mon_cfg = bundle.config.monitor
+    if (
+        not is_bootstrap
+        and mon_cfg.auto_vacation
+        and not mon_cfg.paused_by_user
+        and state.auto_vacation_active
+    ):
+        if _should_check_vacation(state, now=now, interval_hours=24):
+            try:
+                probe = sync_schedule(
+                    bundle,
+                    days=14,
+                    start_date=now.date(),
+                    dry_run=True,
+                    source=schedule_source,
+                )
+                if not dry_run:
+                    state.last_vacation_check_iso = now_iso
+                if not probe.agent_schedule.is_stale and _has_active_class_within_days(
+                    probe.agent_schedule, start_date=now.date(), days=7
+                ):
+                    logger.info(
+                        "Classes detected within 7 days — automatically exiting vacation mode."
+                    )
+                    state.auto_vacation_active = False
+                else:
+                    if not dry_run:
+                        save_monitor_state(bundle.paths.monitor_state_file, state)
+                    return MonitorTickResult(
+                        skipped_due_to_pause=True,
+                        auto_vacation_active=True,
+                    )
+            except ScheduleFetchError:
+                return MonitorTickResult(
+                    skipped_due_to_pause=True,
+                    auto_vacation_active=True,
+                )
+        else:
+            return MonitorTickResult(
+                skipped_due_to_pause=True,
+                auto_vacation_active=True,
+            )
 
     if is_bootstrap:
         logger.info(
             "Running silent monitor bootstrap (0 alerts, 0 LLM calls) to initialize watermarks."
         )
         state.bootstrapped_at_iso = now_iso
+
+    # ------------------------------------------------------------------
+    # 0. PE schedule sync (VK / shared feed, throttled to poll_interval_hours; 0 tokens)
+    # ------------------------------------------------------------------
+    pe_cfg = bundle.config.pe
+    if pe_cfg.enabled and _should_poll_pe(
+        state,
+        now=now,
+        interval_hours=pe_cfg.poll_interval_hours,
+        force_pe=force_pe,
+        is_bootstrap=is_bootstrap,
+    ):
+        vk_token = (
+            bundle.secrets.vk_access_token.get_secret_value()
+            if bundle.secrets.vk_access_token is not None
+            else None
+        )
+        pe_llm = (
+            None
+            if (is_bootstrap or no_llm or not bundle.config.llm.enabled)
+            else (llm_adapter or build_llm_adapter(bundle.config.llm, no_llm=no_llm))
+        )
+        try:
+            pe_report = sync_pe_from_source(
+                pe_cfg=pe_cfg,
+                tracker_path=bundle.paths.pe_tracker_file,
+                tz=tz,
+                vk_token=vk_token,
+                dry_run=dry_run,
+                vk_client=pe_vk_client,
+                http_client=pe_http_client,
+                llm_adapter=pe_llm,
+            )
+            result.pe_synced = True
+            if not dry_run:
+                state.last_pe_poll_iso = now_iso
+
+            if is_bootstrap:
+                for post in pe_report.relevant_text_posts:
+                    pkey = f"vk_pe_post:{post.post_id}"
+                    if pkey not in sent_keys:
+                        state.sent_alert_keys.append(pkey)
+                        sent_keys.add(pkey)
+            else:
+                if pe_report.regular_updated or pe_report.extra_updated:
+                    parts: list[str] = []
+                    if pe_report.regular_updated:
+                        parts.append(
+                            f"Основное расписание обновлено "
+                            f"(подходящих слотов: {pe_report.matching_regular_slots})."
+                        )
+                    if pe_report.extra_updated:
+                        parts.append(
+                            f"Расписание допзанятий обновлено "
+                            f"(подходящих слотов: {pe_report.matching_extra_slots})."
+                        )
+                        tracker_now = load_pe_tracker(bundle.paths.pe_tracker_file)
+                        if tracker_now.feed and tracker_now.feed.extra_announcement:
+                            parts.append(f"\n{tracker_now.feed.extra_announcement[:400]}")
+                    msg = NotificationMessage(
+                        title=f"Физкультура ({pe_cfg.department or 'ТГУ'}): обновлено расписание",
+                        body="\n".join(parts),
+                        severity="action",
+                        source="vk_pe_update",
+                    )
+                    _send_to_all(active_notifiers, msg, dry_run=dry_run)
+                    result.pe_alerts_sent += 1
+
+                if pe_report.llm_fallback_used:
+                    msg = NotificationMessage(
+                        title="⚠️ PE-парсер: сработал LLM-fallback",
+                        body="\n".join(pe_report.warnings)
+                        or "Структура .xlsx физкультуры изменилась — проверь слоты вручную.",
+                        severity="action",
+                        source="vk_pe_llm_fallback",
+                    )
+                    _send_to_all(active_notifiers, msg, dry_run=dry_run)
+                    result.pe_alerts_sent += 1
+
+                for post in pe_report.relevant_text_posts:
+                    pkey = f"vk_pe_post:{post.post_id}"
+                    if pkey in sent_keys:
+                        continue
+                    msg = NotificationMessage(
+                        title=f"Физкультура (ВК · {pe_cfg.department or 'ТГУ'}): новое объявление",
+                        body=post.text[:800],
+                        severity="action",
+                        source="vk_pe_post",
+                        url=post.url,
+                    )
+                    _send_to_all(active_notifiers, msg, dry_run=dry_run)
+                    result.pe_alerts_sent += 1
+                    state.sent_alert_keys.append(pkey)
+                    sent_keys.add(pkey)
+        except PEError as exc:
+            logger.warning("Monitor PE sync failed: %s", exc)
+            result.errors.append(f"pe: {exc}")
 
     # ------------------------------------------------------------------
     # 1. Schedule sync, PE Trap alerts, and upstream schedule diffing
@@ -349,6 +599,38 @@ def _execute_tick(
 
         if not built.agent_schedule.is_stale or not state.last_schedule_snapshot:
             state.last_schedule_snapshot = new_snapshot
+
+        # Automatically enter vacation mode when live 14-day schedule has 0 active classes
+        # (only when auto_vacation=True and user did not manually toggle paused_by_user)
+        if (
+            not is_bootstrap
+            and mon_cfg.auto_vacation
+            and not mon_cfg.paused_by_user
+            and not built.agent_schedule.is_stale
+            and built.agent_schedule.horizon_days >= 14
+            and not _has_active_class_within_days(
+                built.agent_schedule, start_date=now.date(), days=14
+            )
+        ):
+            logger.info(
+                "No active classes in next 14 days — enabling automatic vacation mode "
+                "(will wake 7 days before classes resume)."
+            )
+            if not state.auto_vacation_active:
+                vac_msg = NotificationMessage(
+                    title="Включён режим каникул",
+                    body=(
+                        "В InTime нет пар ближайшие 14 дней — включил режим каникул "
+                        "(проснусь сам за 7 дней до начала занятий).\n"
+                        "Если сейчас сессия или практика, отключи тумблер «Режим каникул» в GUI."
+                    ),
+                    severity="info",
+                    source="auto_vacation",
+                )
+                _send_to_all(active_notifiers, vac_msg, dry_run=dry_run)
+            state.auto_vacation_active = True
+            state.last_vacation_check_iso = now_iso
+            result.auto_vacation_active = True
     except ScheduleFetchError as exc:
         logger.warning("Monitor schedule sync failed: %s", exc)
         result.errors.append(f"schedule: {exc}")
@@ -421,10 +703,10 @@ def _execute_tick(
                         result.layer1_alerts_sent += 1
 
                     # 2) Layer 2 (1 batched LLM call + circuit breaker > 15 items)
-                    active_adapter = llm_adapter or (
+                    active_adapter = (
                         None
                         if (no_llm or not bundle.config.llm.enabled)
-                        else build_llm_adapter(bundle.config.llm, no_llm=no_llm)
+                        else (llm_adapter or build_llm_adapter(bundle.config.llm, no_llm=no_llm))
                     )
                     l2_results, llm_invoked, llm_error, tripped = run_layer2_batch_triage(
                         unseen,
@@ -452,6 +734,31 @@ def _execute_tick(
                         )
                         _send_to_all(active_notifiers, msg, dry_run=dry_run)
                         result.layer2_alerts_sent += 1
+                    elif active_adapter is None:
+                        # No-LLM mode: deliver one compact grouped summary for non-Layer-1 messages
+                        # so classmates without an AI CLI never lose ordinary announcements/DMs.
+                        remaining = [it for it in unseen if it.id not in layer1_ids]
+                        if remaining:
+                            lines: list[str] = []
+                            for it in remaining[:10]:
+                                course_tag = f"[{it.course_name[:35]}] " if it.course_name else ""
+                                subj = (it.subject or "Сообщение").strip()[:80]
+                                snippet = " ".join(it.text.split())[:120]
+                                line = f"• {course_tag}{subj}"
+                                if snippet and snippet.lower() != subj.lower():
+                                    line += f": {snippet}"
+                                lines.append(line)
+                            if len(remaining) > 10:
+                                lines.append(f"… и ещё {len(remaining) - 10}")
+                            msg = NotificationMessage(
+                                title=f"Новые сообщения Moodle ({len(remaining)})",
+                                body="\n".join(lines),
+                                severity="info",
+                                source="moodle_no_llm_summary",
+                                url=remaining[0].url if len(remaining) == 1 else None,
+                            )
+                            _send_to_all(active_notifiers, msg, dry_run=dry_run)
+                            result.layer2_alerts_sent += 1
                     elif llm_error is not None:
                         # Graceful degradation: send compact raw summary for non-Layer-1 items
                         remaining = [it for it in unseen if it.id not in layer1_ids]
@@ -571,6 +878,79 @@ def _execute_tick(
         finally:
             if owns_moodle:
                 active_moodle.close()
+
+    # ------------------------------------------------------------------
+    # 3. Periodic GitHub update check (0 tokens, every check_interval_hours)
+    # ------------------------------------------------------------------
+    ucfg = bundle.config.updates
+    if (
+        ucfg.enabled
+        and ucfg.repo
+        and _should_check_updates(
+            state,
+            now=now,
+            interval_hours=ucfg.check_interval_hours,
+            is_bootstrap=is_bootstrap,
+        )
+    ):
+        try:
+            chk = check_github_update(
+                bundle.paths.root,
+                repo=ucfg.repo,
+                branch=ucfg.branch,
+                client=update_http_client,
+            )
+            result.update_checked = True
+            if not dry_run:
+                state.last_update_check_iso = now_iso
+            if is_bootstrap:
+                if chk.remote_sha:
+                    state.notified_update_sha = chk.remote_sha
+                    if chk.install_mode == "zip" and chk.local_sha is None and not dry_run:
+                        from studyhub.utils import atomic_write_text
+
+                        atomic_write_text(
+                            bundle.paths.state_dir / "installed_commit.txt",
+                            chk.remote_sha + "\n",
+                        )
+            elif (
+                chk.install_mode == "zip"
+                and chk.local_sha is None
+                and chk.remote_sha
+            ):
+                # Fresh ZIP install without installed_commit.txt: baseline silently, no false alert
+                if not dry_run:
+                    from studyhub.utils import atomic_write_text
+
+                    atomic_write_text(
+                        bundle.paths.state_dir / "installed_commit.txt",
+                        chk.remote_sha + "\n",
+                    )
+                    state.notified_update_sha = chk.remote_sha
+            elif (
+                chk.update_available
+                and chk.remote_sha
+                and chk.remote_sha != state.notified_update_sha
+            ):
+                short_sha = chk.remote_sha[:7]
+                detail = f"\nИзменение: {chk.remote_message}" if chk.remote_message else ""
+                msg = NotificationMessage(
+                    title="Вышло обновление StudyHub",
+                    body=(
+                        f"Доступна новая версия ({short_sha} в {ucfg.repo}).{detail}\n"
+                        "Открой GUI (`StudyHub.lnk`) и нажми «Проверить / Обновить StudyHub» "
+                        "или выполни `studyhub update`."
+                    ),
+                    severity="info",
+                    source="studyhub_update",
+                    url=chk.html_url,
+                )
+                _send_to_all(active_notifiers, msg, dry_run=dry_run)
+                result.update_alert_sent = True
+                if not dry_run:
+                    state.notified_update_sha = chk.remote_sha
+        except UpdateError as exc:
+            logger.debug("Periodic GitHub update check skipped: %s", exc)
 
     state.last_poll_iso = now_iso
     if not dry_run:

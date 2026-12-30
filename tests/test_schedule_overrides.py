@@ -20,7 +20,6 @@ from studyhub.schedule import (
     ScheduleOverrides,
     UpstreamEvent,
     apply_overrides,
-    export_schedule,
     load_overrides,
     parse_intime_payload,
     prune_overrides,
@@ -464,4 +463,3 @@ def test_export_prune_and_cli_override_commands(
     )
     assert count == 1
     assert len(pruned.queue) == 1
-    assert export_schedule is not None

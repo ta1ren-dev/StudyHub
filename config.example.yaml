@@ -21,45 +21,80 @@ moodle:
 schedule:
   source: "uni_web"
   api_url: "https://intime.tsu.ru/api/web/v1/schedule/group"
-  group_id: "<your-intime-group-uuid>"  # Пример (группа 932501): 700fdf13-3b8c-11f0-9dca-6cb3110a6d8e
-  horizon_days: 14                      # 14–30 days for output/schedule_agent.json
+  group_id: "<your-intime-group-uuid>"  # Заполняется автоматически по номеру группы в GUI
+  group_name: null                      # Например: "932501"
+  horizon_days: 14                      # Рекомендуется 7–30 дней
   optional_blocks_time: false           # false = optional classes do not block agent time
   request_timeout_seconds: 15
   subgroups:
     default: "а"                        # Базовая подгруппа ("а", "б" или null — показывать все)
-    by_subject:                         # Переопределения (ключ = подстрока/regex предмета)
+    by_subject:                         # Переопределения по предметам
       "Иностранный язык": "а"           # Пример: "а" или "б4"
-      "физической культуре": "Ф"        # "Ф" — оставить физру из InTime; "none" — скрыть
+      "физической культуре": "none"     # Скрываем заглушку InTime (физра берётся из вкладки Физ-ра)
     unmatched_policy: "keep_and_warn"   # "keep_and_warn" | "drop_and_warn"
-  pe_group: null                        # Резерв под Этап 2 (группа/секция физкультуры из ВК)
+
+pe:
+  enabled: false                        # Включи true после настройки department
+  source_mode: "auto"                   # "auto" (VK если есть токен, иначе feed_url) | "vk" | "feed"
+  vk_group_domain: "sportclubtsu"
+  feed_url: "https://raw.githubusercontent.com/ta1ren-dev/StudyHub/pe-feed/pe_feed.json"
+  poll_interval_hours: 24               # Проверка ВК/фида раз в сутки за 0 токенов
+  department: "ЛФК"                     # Отделение: ЛФК, ОФП, СМГ, футбол, плавание, пауэртренинг...
+  allowed_teachers: []                  # Пустой = подходят все преподаватели отделения
+  preferred_teachers: []                # Любимые преподаватели (подсвечиваются с приоритетом)
+  course_filter: null                   # 1, 2 или 3 (для СМГ / пауэртренинга)
+  gender_filter: null                   # "юноши" | "девушки" | null
+  weekly_quota: 2
+  semester_target: 30
+  travel_buffer_minutes: 15
+  default_extra_duration_minutes: 90
 
 monitor:
+  paused: false                         # true = режим каникул (фон тихо спит без удаления задач)
+  paused_by_user: false                 # true = пользователь включил/выключил паузу вручную
+  auto_vacation: true                   # Авто-каникулы: если нет пар на 14 дней вперёд (выход за 7 дн.)
   morning_digest_time: "07:30"
+  quiet_hours_enabled: true             # Тихие часы: Telegram без звука, Windows Toast скрыт
+  quiet_hours_start: "23:00"
+  quiet_hours_end: "07:30"
+  quiet_hours_windows:
+    - start: "23:00"
+      end: "07:30"
   deadline_horizon_days: 7
   file_changes_window_hours: 24
   # Layer 1 instant keyword alerts (0 LLM tokens)
   urgent_keywords:
     - "отмен"
-    - "перенос"
+    - "перенес"
     - "срочно"
     - "дедлайн"
     - "экзамен"
     - "зачет"
+    - "зачёт"
     - "аудитор"
+    - "каб."
+    - "корп"
+
+updates:
+  enabled: true
+  repo: "ta1ren-dev/StudyHub"
+  branch: "main"
+  check_interval_hours: 48
 
 notifiers:
   telegram:
     enabled: true
-    # Optional reverse-proxy mirror (e.g. personal Cloudflare Worker) if api.telegram.org is blocked
+    # Optional Cloudflare Worker mirror URL if api.telegram.org is blocked
     api_base_url: "https://api.telegram.org"
+    # Optional HTTP/SOCKS5 proxy (e.g. socks5://user:pass@host:port or http://host:port)
+    proxy_url: null
   win_toast:
     enabled: true
 
 llm:
-  enabled: true
-  provider: "cli"                 # "cli" or "mock"
-  # Supported: "agy -p" (auto-normalized to UTF-8 stdin text mode), "claude -p", "codex exec"
-  cli_command: "agy -p"
+  enabled: false                        # По умолчанию выключен (режим 0 токенов без ИИ)
+  provider: "cli"                       # "cli" or "mock"
+  cli_command: "agy -p"                 # Поддерживаются: agy -p, claude -p, codex exec, gemini -p
   timeout_seconds: 120
 
 bundler:

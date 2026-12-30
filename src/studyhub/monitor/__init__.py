@@ -17,10 +17,8 @@ from studyhub.monitor.triage import (
     BatchTriageItem,
     BatchTriageResponse,
     Layer1Match,
-    TriageOutcome,
     check_layer1_keywords,
     run_layer2_batch_triage,
-    triage_incoming_items,
 )
 
 __all__ = [
@@ -35,7 +33,6 @@ __all__ = [
     "MonitorState",
     "MonitorTickResult",
     "RecentFileChange",
-    "TriageOutcome",
     "check_layer1_keywords",
     "compute_item_content_hash",
     "generate_morning_digest",
@@ -43,5 +40,4 @@ __all__ = [
     "run_layer2_batch_triage",
     "run_monitor_tick",
     "save_monitor_state",
-    "triage_incoming_items",
 ]

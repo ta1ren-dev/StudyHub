@@ -75,12 +75,22 @@ class WinToastNotifier(BaseNotifier):
 
     name = "win_toast"
 
-    def __init__(self, *, app_id: str = _WIN10_DEFAULT_AUMID, timeout_seconds: int = 15) -> None:
+    def __init__(
+        self,
+        *,
+        app_id: str = _WIN10_DEFAULT_AUMID,
+        timeout_seconds: int = 15,
+        silent_by_default: bool = False,
+    ) -> None:
         self._app_id = app_id
         self._timeout = timeout_seconds
+        self._silent_by_default = silent_by_default
 
     def send(self, message: NotificationMessage, *, dry_run: bool = False) -> bool:
         compact_body = " ".join(message.body.split())[:280]
+        if message.silent or self._silent_by_default:
+            logger.info("Quiet hours active — suppressing Windows Toast: %s", message.title)
+            return False
         if dry_run:
             logger.info("[DRY-RUN WinToast] %s — %s", message.title, compact_body[:100])
             return True

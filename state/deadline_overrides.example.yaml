@@ -1,0 +1,28 @@
+# ==============================================================================
+# StudyHub — Manual deadlines & Moodle overrides template
+# Copy to state/deadline_overrides.yaml (or let `studyhub deadline ...` create it).
+#
+# - `custom_deadlines`: Deadlines announced in class/chats outside Moodle.
+#     Short IDs (c-01, c-02, ...) are generated automatically by CLI.
+#     status: open | done | ignored
+# - `moodle_overrides`: Corrections or resolutions for Moodle assignments/events.
+#     Match by `assignment_id` (Moodle assign ID / cmid) or (`course_id` + `title`).
+#     status: active | done | ignored
+# ==============================================================================
+
+custom_deadlines:
+  - id: "c-01"
+    course: "Базы данных"
+    title: "Сдать лабораторную №4 (устно на практике)"
+    due_iso: "2027-02-20T23:59:00+07:00"
+    status: "open"
+    note: "Пример ручного дедлайна, объявленного на паре"
+
+moodle_overrides:
+  - assignment_id: 138776
+    status: "ignored"
+    note: "Пример: прошлогоднее задание, неактуально"
+  - assignment_id: 239109
+    due_override_iso: "2027-03-01T23:59:00+07:00"
+    status: "active"
+    note: "Пример: преподаватель продлил срок сдачи"

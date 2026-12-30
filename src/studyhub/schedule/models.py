@@ -167,6 +167,18 @@ class TrapAlert(BaseModel):
         return f"pe_trap:{self.rule_id}:{self.date.isoformat()}:{subj}"
 
 
+class PEMeta(BaseModel):
+    """Additional PE metadata attached to available PE windows in output/schedule_agent.json."""
+
+    is_preferred_teacher: bool = False
+    mode: Literal["regular", "extra"]
+    department: str = ""
+    weekly_done: int = 0
+    weekly_quota: int = 2
+    semester_done: int = 0
+    semester_target: int = 30
+
+
 class AgentScheduleEvent(BaseModel):
     """Strict event contract for output/schedule_agent.json."""
 
@@ -183,6 +195,7 @@ class AgentScheduleEvent(BaseModel):
     override_note: str | None = None
     lesson_number: int | None = None
     subgroup: str | None = None
+    pe_meta: PEMeta | None = None
 
 
 class AgentSchedule(BaseModel):
