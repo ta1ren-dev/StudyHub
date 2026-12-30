@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import date, datetime, timedelta
 
 import httpx
@@ -447,6 +448,7 @@ def _execute_tick(
                 auto_vacation_active=True,
             )
 
+    boot_t0 = time.monotonic()
     if is_bootstrap:
         logger.info(
             "Running silent monitor bootstrap (0 alerts, 0 LLM calls) to initialize watermarks."
@@ -464,6 +466,7 @@ def _execute_tick(
         force_pe=force_pe,
         is_bootstrap=is_bootstrap,
     ):
+        pe_t0 = time.monotonic()
         vk_token = (
             bundle.secrets.vk_access_token.get_secret_value()
             if bundle.secrets.vk_access_token is not None
@@ -490,6 +493,13 @@ def _execute_tick(
                 state.last_pe_poll_iso = now_iso
 
             if is_bootstrap:
+                logger.info(
+                    "Bootstrap [1/5] PE synced via %s (regular=%d, extra=%d) in %.2fs",
+                    pe_report.source_used,
+                    pe_report.regular_slots_total,
+                    pe_report.extra_slots_total,
+                    time.monotonic() - pe_t0,
+                )
                 for post in pe_report.relevant_text_posts:
                     pkey = f"vk_pe_post:{post.post_id}"
                     if pkey not in sent_keys:
@@ -549,15 +559,24 @@ def _execute_tick(
         except PEError as exc:
             logger.warning("Monitor PE sync failed: %s", exc)
             result.errors.append(f"pe: {exc}")
+    elif is_bootstrap:
+        logger.info("Bootstrap [1/5] PE skipped (disabled)")
 
     # ------------------------------------------------------------------
     # 1. Schedule sync, PE Trap alerts, and upstream schedule diffing
     # ------------------------------------------------------------------
+    sched_t0 = time.monotonic()
     try:
         built = sync_schedule(bundle, dry_run=dry_run, source=schedule_source)
         new_snapshot = _schedule_to_snapshot(built.agent_schedule)
 
         if is_bootstrap:
+            logger.info(
+                "Bootstrap [2/5] Schedule synced (%d events, stale=%s) in %.2fs",
+                len(built.agent_schedule.events),
+                built.agent_schedule.is_stale,
+                time.monotonic() - sched_t0,
+            )
             for trap in built.trap_alerts:
                 if trap.dedup_key not in sent_keys:
                     state.sent_alert_keys.append(trap.dedup_key)
@@ -651,6 +670,7 @@ def _execute_tick(
 
     if active_moodle is not None:
         mcfg = bundle.config.moodle
+        moodle_msg_t0 = time.monotonic()
         try:
             courses = active_moodle.get_courses(
                 active_only=mcfg.active_only,
@@ -667,6 +687,13 @@ def _execute_tick(
             if is_bootstrap:
                 result.new_messages_count = len(unseen_raw)
                 _record_items_seen(incoming, state, now_ts=now_ts)
+                logger.info(
+                    "Bootstrap [3/5] Moodle courses & messages indexed "
+                    "(courses=%d, incoming=%d) in %.2fs",
+                    len(courses),
+                    len(incoming),
+                    time.monotonic() - moodle_msg_t0,
+                )
             elif unseen_raw:
                 # Content-hash deduplication BEFORE Layer 1 and Layer 2 (72h TTL)
                 unseen, deduped_cnt = _deduplicate_by_content_hash(
@@ -821,6 +848,9 @@ def _execute_tick(
                 force_files=force_files,
                 is_bootstrap=is_bootstrap,
             ):
+                files_t0 = time.monotonic()
+                indexed_files_total = 0
+                downloaded_files_total = 0
                 result.files_scanned = True
                 for course in courses:
                     try:
@@ -833,12 +863,16 @@ def _execute_tick(
                             tz=tz,
                             preview_lines=bundle.config.bundler.manifest_preview_lines,
                             dry_run=dry_run,
+                            metadata_only=is_bootstrap,
+                            ensure_local_files=False,
                         )
                     except MoodleAPIError as exc:
                         logger.warning("Monitor file sync failed for course %s: %s", course.id, exc)
                         result.errors.append(f"course {course.id}: {exc}")
                         continue
 
+                    indexed_files_total += len(sync_res.files)
+                    downloaded_files_total += sync_res.downloaded_count
                     changed_files = [
                         ev for ev in sync_res.files if ev.change_type in ("new", "updated")
                     ]
@@ -870,6 +904,16 @@ def _execute_tick(
                             )
                             _send_to_all(active_notifiers, msg, dry_run=dry_run)
 
+                if is_bootstrap:
+                    logger.info(
+                        "Bootstrap [4/5] Moodle files metadata indexed "
+                        "(courses=%d, files=%d, downloads=%d) in %.2fs",
+                        len(courses),
+                        indexed_files_total,
+                        downloaded_files_total,
+                        time.monotonic() - files_t0,
+                    )
+
                 if not dry_run:
                     state.last_file_poll_iso = now_iso
 
@@ -879,6 +923,8 @@ def _execute_tick(
         finally:
             if owns_moodle:
                 active_moodle.close()
+    elif is_bootstrap:
+        logger.info("Bootstrap [3-4/5] Moodle skipped (MOODLE_TOKEN not configured)")
 
     # ------------------------------------------------------------------
     # 3. Periodic GitHub update check (0 tokens, every check_interval_hours)
@@ -894,6 +940,7 @@ def _execute_tick(
             is_bootstrap=is_bootstrap,
         )
     ):
+        upd_t0 = time.monotonic()
         try:
             chk = check_github_update(
                 bundle.paths.root,
@@ -905,6 +952,11 @@ def _execute_tick(
             if not dry_run:
                 state.last_update_check_iso = now_iso
             if is_bootstrap:
+                logger.info(
+                    "Bootstrap [5/5] GitHub update baseline checked (%s) in %.2fs",
+                    (chk.remote_sha or "none")[:7],
+                    time.monotonic() - upd_t0,
+                )
                 if chk.remote_sha:
                     state.notified_update_sha = chk.remote_sha
                     if chk.install_mode == "zip" and chk.local_sha is None and not dry_run:
@@ -957,5 +1009,12 @@ def _execute_tick(
     state.last_poll_iso = now_iso
     if not dry_run:
         save_monitor_state(bundle.paths.monitor_state_file, state)
+
+    if is_bootstrap:
+        logger.info(
+            "Bootstrap completed in %.2fs (errors=%d).",
+            time.monotonic() - boot_t0,
+            len(result.errors),
+        )
 
     return result

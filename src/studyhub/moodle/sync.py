@@ -363,8 +363,20 @@ def sync_course(
     preview_lines: int = 20,
     force: bool = False,
     dry_run: bool = False,
+    metadata_only: bool = False,
+    ensure_local_files: bool = True,
 ) -> CourseSyncResult:
-    """Sync a single Moodle course into courses/<safe_name>/raw/ and update manifest.json."""
+    """Sync a single Moodle course into courses/<safe_name>/raw/ and update manifest.json.
+
+    - `metadata_only=True` (used during `monitor run --bootstrap`): records remote file
+      timemodified/filesize/fileurl watermarks in state/moodle_hashes.json with
+      `downloaded=False` and performs ZERO binary downloads or disk writes in courses/.
+    - `ensure_local_files=False` (used during background `monitor run`): skips files whose
+      remote metadata matches the stored watermark even when `downloaded=False`, downloading
+      only brand-new or modified files.
+    - `ensure_local_files=True` (default, used by `studyhub fetch --course`): downloads any
+      file that is missing on disk or marked `downloaded=False` so local bundles are complete.
+    """
     now_iso = datetime.now(tz).isoformat()
     safe_course_name = sanitize_ntfs_name(
         course.fullname, max_length=90, fallback=f"course_{course.id}"
@@ -375,7 +387,7 @@ def sync_course(
     snapshots_dir = state_dir / "text_snapshots"
 
     hashes = load_moodle_hashes(hashes_path)
-    prev_manifest_map = _load_previous_manifest_map(manifest_path)
+    prev_manifest_map = {} if metadata_only else _load_previous_manifest_map(manifest_path)
 
     remote_files, text_items, external_urls = _collect_course_items(client, course)
 
@@ -394,16 +406,69 @@ def sync_course(
         raw_rel = f"raw/{raw_fname}"
         prev = hashes.get(rf.state_key)
 
-        metadata_unchanged = (
+        remote_meta_same = (
             prev is not None
             and rf.timemodified == prev.timemodified
             and (rf.filesize == 0 or rf.filesize == prev.filesize)
-            and local_path.is_file()
         )
+
+        if metadata_only:
+            if not force and remote_meta_same:
+                unchanged_count += 1
+                change_type = "unchanged"
+                if not dry_run and prev is not None and not prev.fileurl:
+                    hashes[rf.state_key] = prev.model_copy(
+                        update={"fileurl": rf.fileurl, "last_synced_iso": now_iso}
+                    )
+            else:
+                change_type = "new" if prev is None else "updated"
+                if change_type == "new":
+                    new_count += 1
+                else:
+                    updated_count += 1
+                if not dry_run:
+                    hashes[rf.state_key] = MoodleHashEntry(
+                        course_id=course.id,
+                        module_id=rf.module_id,
+                        module_type=rf.module_type,
+                        filename=rf.filename,
+                        local_rel_path=raw_rel,
+                        sha256="",
+                        filesize=rf.filesize,
+                        timemodified=rf.timemodified,
+                        last_synced_iso=now_iso,
+                        snapshot_file=None,
+                        fileurl=rf.fileurl,
+                        downloaded=False,
+                    )
+            events.append(
+                FileSyncEvent(
+                    state_key=rf.state_key,
+                    course_id=course.id,
+                    course_name=course.fullname,
+                    module_id=rf.module_id,
+                    module_type=rf.module_type,
+                    section_name=rf.section_name,
+                    filename=rf.filename,
+                    local_path=local_path,
+                    raw_rel_path=raw_rel,
+                    change_type=change_type,
+                    size_bytes=rf.filesize,
+                    sha256=prev.sha256 if (change_type == "unchanged" and prev) else "",
+                )
+            )
+            continue
+
+        local_present = prev is not None and prev.downloaded and local_path.is_file()
+        metadata_unchanged = remote_meta_same and (not ensure_local_files or local_present)
 
         if not force and metadata_unchanged:
             unchanged_count += 1
-            size_bytes = local_path.stat().st_size
+            size_bytes = (
+                local_path.stat().st_size
+                if local_path.is_file()
+                else (prev.filesize if prev else rf.filesize)
+            )
             events.append(
                 FileSyncEvent(
                     state_key=rf.state_key,
@@ -427,7 +492,7 @@ def sync_course(
                         update={"is_new": False, "updated": False, "diff_summary": None}
                     )
                 )
-            else:
+            elif local_path.is_file():
                 extraction = extract_text(local_path)
                 manifest_entries.append(
                     _manifest_entry_from_extraction(
@@ -447,10 +512,14 @@ def sync_course(
             continue
 
         if dry_run:
-            change_type = "new" if prev is None else "updated"
-            if change_type == "new":
+            if prev is None:
+                change_type = "new"
                 new_count += 1
+            elif remote_meta_same and not local_present:
+                change_type = "unchanged"
+                unchanged_count += 1
             else:
+                change_type = "updated"
                 updated_count += 1
             events.append(
                 FileSyncEvent(
@@ -501,7 +570,11 @@ def sync_course(
         if prev is None:
             change_type = "new"
             new_count += 1
-        elif new_sha == prev.sha256:
+        elif prev.downloaded and prev.sha256 and new_sha == prev.sha256:
+            change_type = "unchanged"
+            unchanged_count += 1
+        elif (not prev.downloaded) and remote_meta_same:
+            # First local materialization of a file baselined via metadata_only=True
             change_type = "unchanged"
             unchanged_count += 1
         else:
@@ -512,11 +585,13 @@ def sync_course(
                 diff_summary = compute_unified_diff(
                     old_text, extraction.text, filename=rf.filename
                 )
-            else:
+            elif prev.sha256:
                 diff_summary = (
                     f"Бинарный файл {rf.filename} перезалит "
                     f"(SHA-256: {prev.sha256[:8]} -> {new_sha[:8]})."
                 )
+            else:
+                diff_summary = f"Бинарный файл {rf.filename} обновлён (SHA-256: {new_sha[:8]})."
 
         snap_file = prev.snapshot_file if prev else None
         if extraction.extractable and extraction.text:
@@ -533,6 +608,8 @@ def sync_course(
             timemodified=rf.timemodified,
             last_synced_iso=now_iso,
             snapshot_file=snap_file,
+            fileurl=rf.fileurl,
+            downloaded=True,
         )
 
         events.append(
@@ -592,7 +669,44 @@ def sync_course(
             old_text = _load_text_snapshot(snapshots_dir, prev.snapshot_file)
             diff_summary = compute_unified_diff(old_text, rendered_md, filename=ti.filename)
 
-        if not dry_run and (change_type != "unchanged" or not local_path.is_file() or force):
+        if metadata_only:
+            if not dry_run and (change_type != "unchanged" or prev is None):
+                hashes[ti.state_key] = MoodleHashEntry(
+                    course_id=course.id,
+                    module_id=ti.module_id,
+                    module_type=ti.module_type,
+                    filename=ti.filename,
+                    local_rel_path=raw_rel,
+                    sha256=new_sha,
+                    filesize=len(md_bytes),
+                    timemodified=ti.timemodified,
+                    last_synced_iso=now_iso,
+                    snapshot_file=None,
+                    fileurl=None,
+                    downloaded=False,
+                )
+            events.append(
+                FileSyncEvent(
+                    state_key=ti.state_key,
+                    course_id=course.id,
+                    course_name=course.fullname,
+                    module_id=ti.module_id,
+                    module_type=ti.module_type,
+                    section_name=ti.section_name,
+                    filename=ti.filename,
+                    local_path=local_path,
+                    raw_rel_path=raw_rel,
+                    change_type=change_type,
+                    size_bytes=len(md_bytes),
+                    sha256=new_sha,
+                    diff_summary=diff_summary,
+                )
+            )
+            continue
+
+        local_missing = (not local_path.is_file()) or (prev is not None and not prev.downloaded)
+        need_write = (change_type != "unchanged") or force or (ensure_local_files and local_missing)
+        if not dry_run and need_write:
             atomic_write_text(local_path, rendered_md)
             snap_file = _save_text_snapshot(snapshots_dir, ti.state_key, rendered_md)
             hashes[ti.state_key] = MoodleHashEntry(
@@ -606,6 +720,8 @@ def sync_course(
                 timemodified=ti.timemodified,
                 last_synced_iso=now_iso,
                 snapshot_file=snap_file,
+                fileurl=None,
+                downloaded=True,
             )
 
         extraction = ExtractionResult(
@@ -630,39 +746,45 @@ def sync_course(
                 diff_summary=diff_summary,
             )
         )
-        manifest_entries.append(
-            _manifest_entry_from_extraction(
-                state_key=ti.state_key,
-                module_id=ti.module_id,
-                module_type=ti.module_type,
-                section_name=ti.section_name,
-                filename=ti.filename,
-                raw_rel_path=raw_rel,
-                size_bytes=len(md_bytes),
-                is_new=(change_type == "new"),
-                updated=(change_type == "updated"),
-                extraction=extraction,
-                preview_lines=preview_lines,
-                diff_summary=diff_summary,
+        if ensure_local_files or local_path.is_file():
+            manifest_entries.append(
+                _manifest_entry_from_extraction(
+                    state_key=ti.state_key,
+                    module_id=ti.module_id,
+                    module_type=ti.module_type,
+                    section_name=ti.section_name,
+                    filename=ti.filename,
+                    raw_rel_path=raw_rel,
+                    size_bytes=len(md_bytes),
+                    is_new=(change_type == "new"),
+                    updated=(change_type == "updated"),
+                    extraction=extraction,
+                    preview_lines=preview_lines,
+                    diff_summary=diff_summary,
+                )
             )
-        )
 
     written_manifest: Path | None = None
     if not dry_run:
         save_moodle_hashes(hashes_path, hashes)
-        extractable_cnt = sum(1 for e in manifest_entries if e.extractable)
-        manifest = CourseManifest(
-            generated_at_iso=now_iso,
-            course_id=course.id,
-            course_name=course.fullname,
-            course_dir_name=safe_course_name,
-            total_files=len(manifest_entries),
-            extractable_files=extractable_cnt,
-            scanned_or_non_extractable_files=len(manifest_entries) - extractable_cnt,
-            files=manifest_entries,
-            external_urls=external_urls,
+        should_write_manifest = (
+            not metadata_only
+            and (ensure_local_files or manifest_path.is_file() or downloaded_count > 0)
         )
-        written_manifest = write_manifest(manifest, manifest_path)
+        if should_write_manifest:
+            extractable_cnt = sum(1 for e in manifest_entries if e.extractable)
+            manifest = CourseManifest(
+                generated_at_iso=now_iso,
+                course_id=course.id,
+                course_name=course.fullname,
+                course_dir_name=safe_course_name,
+                total_files=len(manifest_entries),
+                extractable_files=extractable_cnt,
+                scanned_or_non_extractable_files=len(manifest_entries) - extractable_cnt,
+                files=manifest_entries,
+                external_urls=external_urls,
+            )
+            written_manifest = write_manifest(manifest, manifest_path)
 
     return CourseSyncResult(
         course=course,

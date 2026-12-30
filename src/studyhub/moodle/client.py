@@ -144,7 +144,10 @@ class MoodleClient:
         if self._external_client is not None:
             return self._external_client
         if self._owned_client is None:
-            self._owned_client = httpx.Client(follow_redirects=True, timeout=self._timeout)
+            self._owned_client = httpx.Client(
+                follow_redirects=True,
+                timeout=httpx.Timeout(self._timeout, connect=min(10.0, self._timeout)),
+            )
         return self._owned_client
 
     def close(self) -> None:
@@ -219,11 +222,15 @@ class MoodleClient:
         clean_url = _strip_token_params(fileurl)
         client = self._get_client()
 
+        dl_timeout = httpx.Timeout(
+            max(self._timeout, 60.0), connect=min(10.0, self._timeout)
+        )
+
         def _try_post() -> bytes | None:
             response = client.post(
                 clean_url,
                 data={"token": self._token},
-                timeout=max(self._timeout, 60.0),
+                timeout=dl_timeout,
                 follow_redirects=True,
             )
             if response.status_code == 405:
@@ -247,7 +254,7 @@ class MoodleClient:
             response = client.get(
                 clean_url,
                 params={"token": self._token},
-                timeout=max(self._timeout, 60.0),
+                timeout=dl_timeout,
                 follow_redirects=True,
             )
             response.raise_for_status()

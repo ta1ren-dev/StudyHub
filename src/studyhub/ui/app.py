@@ -56,6 +56,7 @@ from studyhub.ui.helpers import (
     detect_available_llm_clis,
     detect_telegram_chat_id,
     ensure_onboarding_files,
+    format_command_timeout_message,
     format_missing_tkinter_message,
     is_background_tasks_active,
     match_llm_preset,
@@ -286,6 +287,12 @@ class StudyHubApp(ctk.CTk):
             self.log_line(f"▶ {label}...")
             try:
                 fn()
+            except subprocess.TimeoutExpired as exc:
+                err_txt = format_command_timeout_message(exc.timeout, action_label=label)
+                self.log_line(f"❌ {label}: {err_txt}")
+                self._set_status_banner(f"❌ Таймаут: {label}", color="#F87171")
+                if show_error_dialog:
+                    self.after(0, lambda t=label, m=err_txt: messagebox.showerror(t, m))
             except Exception as exc:
                 err_txt = redact_text(str(exc))
                 self.log_line(f"❌ {label}: {err_txt}")
@@ -519,6 +526,7 @@ class StudyHubApp(ctk.CTk):
                 [sys.executable, "-m", "studyhub", "schedule", "send", "--week"],
                 cwd=self.root_dir,
                 timeout=60,
+                action_label="Отправка сетки в Telegram",
             )
             if code == 0:
                 self.log_line(f"✅ {out or 'Сетка отправлена в Telegram.'}")
@@ -542,6 +550,7 @@ class StudyHubApp(ctk.CTk):
                 [sys.executable, "-m", "studyhub", "digest", "--force"],
                 cwd=self.root_dir,
                 timeout=60,
+                action_label="Отправка утренней сводки",
             )
             if code == 0:
                 self.log_line(f"✅ {out or 'Сводка отправлена.'}")
@@ -1581,6 +1590,7 @@ class StudyHubApp(ctk.CTk):
                 [sys.executable, "-m", "studyhub", "monitor", "test-notify"],
                 cwd=self.root_dir,
                 timeout=45,
+                action_label="Тест уведомлений",
             )
             safe_out = redact_text(out or f"test-notify exit={code}")
             self.log_line(safe_out)
@@ -1609,19 +1619,28 @@ class StudyHubApp(ctk.CTk):
                     [sys.executable, "-m", "studyhub", "monitor", "run", "--bootstrap"],
                     cwd=self.root_dir,
                     timeout=420,
+                    action_label="Первичная индексация (bootstrap)",
                 )
                 safe_b = redact_text(b_out or f"bootstrap exit={b_code}")
                 self.log_line(safe_b)
                 if b_code != 0:
                     self._sync_bg_switch_async()
-                    self._set_status_banner(
-                        "❌ Ошибка первого запуска (bootstrap)", color="#F87171"
+                    banner_msg = (
+                        "❌ Таймаут первичной индексации (bootstrap)"
+                        if b_code == 124
+                        else "❌ Ошибка первого запуска (bootstrap)"
+                    )
+                    self._set_status_banner(banner_msg, color="#F87171")
+                    dialog_body = (
+                        safe_b[:700]
+                        if b_code == 124
+                        else f"Не удалось выполнить первичную индексацию:\n\n{safe_b[:500]}"
                     )
                     self.after(
                         0,
-                        lambda m=safe_b: messagebox.showerror(
+                        lambda m=dialog_body: messagebox.showerror(
                             "Ошибка включения фона (bootstrap)",
-                            f"Не удалось выполнить первичную индексацию:\n\n{m[:500]}",
+                            m,
                         ),
                     )
                     return
@@ -1675,6 +1694,7 @@ class StudyHubApp(ctk.CTk):
                 [sys.executable, "-m", "pip", "install", "-e", "."],
                 cwd=self.root_dir,
                 timeout=300,
+                action_label="Обновление зависимостей",
             )
             safe_out = redact_text(out[-600:])
             status = "✅ Зависимости обновлены." if code == 0 else f"❌ pip exit={code}"

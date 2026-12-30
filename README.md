@@ -55,6 +55,7 @@
 
 1. **Токен Moodle (через SSO ТГУ):**
    - Войди в [https://lms.tsu.ru](https://lms.tsu.ru) в браузере, нажми `F12` → вкладка **Network** (Сеть) → включи галочку **Preserve log** (Сохранять журнал).
+   - **Если используешь Firefox:** на главной панели вкладки «Сеть» нет отдельной галочки `Preserve log` — нажми на значок **шестерёнки (⚙) справа сверху** во вкладке «Сеть» и включи пункт **«Непрерывные логи» (`Persist Logs`)**.
    - Перейди в этой же вкладке по ссылке:
      ```text
      https://lms.tsu.ru/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=12345&urlscheme=moodlemobile

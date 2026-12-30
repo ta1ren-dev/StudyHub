@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import logging
+import os
 import subprocess
 import sys
 import zipfile
@@ -17,6 +19,7 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
+from studyhub import __version__ as studyhub_version
 from studyhub.bundler.manifest import CourseManifest, ManifestFileEntry, write_manifest
 from studyhub.bundler.packer import BundleItemPlan, BundlePlan, pack_bundles
 from studyhub.cli import app
@@ -46,7 +49,7 @@ from studyhub.monitor.digest import generate_morning_digest
 from studyhub.monitor.runner import _diff_schedule_snapshots, run_monitor_tick
 from studyhub.monitor.state import MonitorState, load_monitor_state, save_monitor_state
 from studyhub.monitor.triage import check_layer1_keywords
-from studyhub.moodle import MoodleClient, MoodleCourse
+from studyhub.moodle import MoodleClient, MoodleCourse, load_moodle_hashes, sync_course
 from studyhub.moodle.models import MoodleIncomingItem
 from studyhub.notifiers import (
     BaseNotifier,
@@ -63,10 +66,18 @@ from studyhub.schedule import (
     PERegularSlot,
     ScheduleFetchError,
     UpstreamEvent,
+    filter_regular_slots,
+    matches_pe_department,
+    normalize_pe_department,
     sync_pe_from_source,
     sync_schedule,
 )
-from studyhub.ui.helpers import detect_telegram_chat_id
+from studyhub.ui.helpers import (
+    detect_telegram_chat_id,
+    format_command_timeout_message,
+    run_hidden_command,
+    validate_pe_settings,
+)
 from studyhub.updater import UpdateError, apply_github_update, check_github_update
 from studyhub.utils import atomic_write_json
 
@@ -775,3 +786,381 @@ def test_updater_fresh_zip_baselines_without_false_alert_and_ntfs_protection(
             remote_sha="2222cccc",
             zip_bytes=buf.getvalue(),
         )
+
+
+# ==============================================================================
+# v1.0.1 Patch Release Regression Tests
+# ==============================================================================
+
+
+def test_bootstrap_metadata_only_skips_downloads_then_monitor_and_fetch_work(
+    isolated_workspace: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    bundle = load_settings(root_dir=isolated_workspace)
+    sched_src = _StaticSchedule([])
+    notifier = _RecNotifier()
+
+    # Backwards-compat: legacy moodle_hashes.json without 'downloaded' defaults to True
+    atomic_write_json(
+        bundle.paths.moodle_hashes_file,
+        {
+            "999:1:legacy.txt": {
+                "course_id": 999,
+                "module_id": 1,
+                "module_type": "resource",
+                "filename": "legacy.txt",
+                "local_rel_path": "raw/1_legacy.txt",
+                "sha256": "abc123",
+                "filesize": 10,
+                "timemodified": 500,
+                "last_synced_iso": "2026-09-01T10:00:00+07:00",
+            }
+        },
+    )
+    legacy_loaded = load_moodle_hashes(bundle.paths.moodle_hashes_file)
+    assert legacy_loaded["999:1:legacy.txt"].downloaded is True
+
+    state: dict[str, Any] = {
+        "files": [
+            {
+                "id": 501,
+                "filename": "lec1.txt",
+                "fileurl": "https://lms.tsu.ru/webservice/pluginfile.php/101/501/lec1.txt",
+                "filesize": 12,
+                "timemodified": 1000,
+                "bytes": b"Lecture 1 v1",
+            }
+        ],
+        "downloads": [],
+    }
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "pluginfile.php" in url:
+            state["downloads"].append(url)
+            for item in state["files"]:
+                if item["fileurl"] == url:
+                    return httpx.Response(200, content=item["bytes"])
+            return httpx.Response(404)
+
+        form = parse_qs(request.content.decode("utf-8"))
+        ws = form["wsfunction"][0]
+        if ws == "core_webservice_get_site_info":
+            return httpx.Response(
+                200,
+                json={"userid": 42, "username": "u", "fullname": "Student", "sitename": "TSU"},
+            )
+        if ws == "core_enrol_get_users_courses":
+            return httpx.Response(
+                200,
+                json=[{"id": 101, "shortname": "DE", "fullname": "Дифференциальные уравнения"}],
+            )
+        if ws in (
+            "mod_forum_get_forums_by_courses",
+            "mod_assign_get_assignments",
+            "mod_page_get_pages_by_courses",
+        ):
+            if ws == "mod_assign_get_assignments":
+                return httpx.Response(200, json={"courses": []})
+            if ws == "mod_page_get_pages_by_courses":
+                return httpx.Response(200, json={"pages": []})
+            return httpx.Response(200, json=[])
+        if ws == "core_message_get_conversations":
+            return httpx.Response(200, json={"conversations": []})
+        if ws == "message_popup_get_popup_notifications":
+            return httpx.Response(200, json={"notifications": []})
+        if ws == "core_course_get_contents":
+            modules = [
+                {
+                    "id": item["id"],
+                    "modname": "resource",
+                    "name": item["filename"],
+                    "contents": [
+                        {
+                            "type": "file",
+                            "filename": item["filename"],
+                            "filepath": "/",
+                            "fileurl": item["fileurl"],
+                            "filesize": item["filesize"],
+                            "timemodified": item["timemodified"],
+                            "mimetype": "text/plain",
+                        }
+                    ],
+                }
+                for item in state["files"]
+            ]
+            return httpx.Response(200, json=[{"id": 1, "name": "Раздел 1", "modules": modules}])
+        return httpx.Response(200, json={})
+
+    moodle = MoodleClient(
+        base_url="https://lms.tsu.ru",
+        token="secret_tok",
+        client=httpx.Client(transport=httpx.MockTransport(_handler)),
+    )
+
+    # 1. Silent bootstrap: metadata_only=True -> 0 downloads, hashes recorded with downloaded=False
+    with caplog.at_level(logging.INFO, logger="studyhub.monitor.runner"):
+        r1 = run_monitor_tick(
+            bundle,
+            schedule_source=sched_src,
+            moodle_client=moodle,
+            notifiers=[notifier],
+            no_llm=True,
+        )
+    assert r1.bootstrapped is True
+    assert r1.files_scanned is True
+    assert state["downloads"] == []
+    assert notifier.sent == []
+
+    hashes_after_boot = load_moodle_hashes(bundle.paths.moodle_hashes_file)
+    entry = hashes_after_boot["101:501:lec1.txt"]
+    assert entry.timemodified == 1000
+    assert entry.filesize == 12
+    assert entry.fileurl == "https://lms.tsu.ru/webservice/pluginfile.php/101/501/lec1.txt"
+    assert entry.downloaded is False
+
+    # Verify INFO stage progress logs for bootstrap diagnosis
+    assert "Bootstrap [1/5]" in caplog.text
+    assert "Bootstrap [2/5]" in caplog.text
+    assert "Bootstrap [3/5]" in caplog.text
+    assert "Bootstrap [4/5]" in caplog.text
+    assert "downloads=0" in caplog.text
+    assert "Bootstrap completed in" in caplog.text
+
+    # 2. Regular monitor tick with unchanged remote file -> still 0 downloads, 0 alerts
+    r2 = run_monitor_tick(
+        bundle,
+        force_files=True,
+        schedule_source=sched_src,
+        moodle_client=moodle,
+        notifiers=[notifier],
+        no_llm=True,
+    )
+    assert r2.bootstrapped is False
+    assert r2.files_scanned is True
+    assert r2.file_changes_detected == 0
+    assert state["downloads"] == []
+    assert notifier.sent == []
+
+    # 3. Regular monitor tick when lec1.txt is updated AND lec2.txt is newly added -> downloads both
+    state["files"][0]["timemodified"] = 2000
+    state["files"][0]["filesize"] = 21
+    state["files"][0]["bytes"] = b"Lecture 1 v2 updated!"
+    state["files"].append(
+        {
+            "id": 502,
+            "filename": "lec2.txt",
+            "fileurl": "https://lms.tsu.ru/webservice/pluginfile.php/101/502/lec2.txt",
+            "filesize": 12,
+            "timemodified": 2100,
+            "bytes": b"Lecture 2 v1",
+        }
+    )
+    r3 = run_monitor_tick(
+        bundle,
+        force_files=True,
+        schedule_source=sched_src,
+        moodle_client=moodle,
+        notifiers=[notifier],
+        no_llm=True,
+    )
+    assert r3.file_changes_detected == 2
+    assert len(state["downloads"]) == 2
+    assert any(m.source == "moodle_file_diff" for m in notifier.sent)
+
+    # 4. Explicit `studyhub fetch --course` (ensure_local_files=True) downloads missing files
+    state["files"].append(
+        {
+            "id": 503,
+            "filename": "lec3.txt",
+            "fileurl": "https://lms.tsu.ru/webservice/pluginfile.php/101/503/lec3.txt",
+            "filesize": 12,
+            "timemodified": 2200,
+            "bytes": b"Lecture 3 v1",
+        }
+    )
+    course = MoodleCourse(id=101, shortname="DE", fullname="Дифференциальные уравнения")
+    # Baseline lec3.txt with metadata_only=True first (0 downloads)
+    downloads_before = len(state["downloads"])
+    meta_res = sync_course(
+        moodle,
+        course,
+        courses_dir=bundle.paths.courses_dir,
+        hashes_path=bundle.paths.moodle_hashes_file,
+        state_dir=bundle.paths.state_dir,
+        tz=TZ,
+        metadata_only=True,
+    )
+    assert len(state["downloads"]) == downloads_before
+    lec3_path = next(ev.local_path for ev in meta_res.files if ev.filename == "lec3.txt")
+    assert not lec3_path.exists()
+
+    # Now explicit fetch downloads lec3.txt to disk and marks downloaded=True without fake diff
+    fetch_res = sync_course(
+        moodle,
+        course,
+        courses_dir=bundle.paths.courses_dir,
+        hashes_path=bundle.paths.moodle_hashes_file,
+        state_dir=bundle.paths.state_dir,
+        tz=TZ,
+        ensure_local_files=True,
+    )
+    assert fetch_res.downloaded_count == 1
+    assert lec3_path.is_file()
+    assert lec3_path.read_bytes() == b"Lecture 3 v1"
+    lec3_ev = next(ev for ev in fetch_res.files if ev.filename == "lec3.txt")
+    assert lec3_ev.change_type == "unchanged"
+    hashes_after_fetch = load_moodle_hashes(bundle.paths.moodle_hashes_file)
+    assert hashes_after_fetch["101:503:lec3.txt"].downloaded is True
+
+
+def test_run_hidden_command_formats_timeout_in_russian(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _raise_timeout(*args: Any, **kwargs: Any) -> Any:
+        raise subprocess.TimeoutExpired(cmd=args[0], timeout=420)
+
+    monkeypatch.setattr("studyhub.ui.helpers.subprocess.run", _raise_timeout)
+    code, msg = run_hidden_command(
+        [sys.executable, "-m", "studyhub", "monitor", "run", "--bootstrap"],
+        cwd=tmp_path,
+        timeout=420,
+        action_label="Первичная индексация (bootstrap)",
+    )
+    assert code == 124
+    assert "Первичная индексация (bootstrap)" in msg
+    assert "420 сек" in msg
+    assert "state/studyhub.log" in msg
+    assert "TimeoutExpired" not in msg
+
+    generic = format_command_timeout_message(60)
+    assert "60 сек" in generic
+    assert "state/studyhub.log" in generic
+
+
+def test_pe_colloquial_alias_plavanye_accepted_and_matched() -> None:
+    assert normalize_pe_department("плаванье") == "плавание"
+    assert normalize_pe_department("  Плаванье  ") == "плавание"
+    assert normalize_pe_department("Лёгкая атлетика") == "легкая атлетика"
+
+    # Without live feed
+    assert (
+        validate_pe_settings(
+            department="плаванье",
+            allowed_teachers=[],
+            preferred_teachers=[],
+            feed=None,
+        )
+        == []
+    )
+    assert (
+        validate_pe_settings(
+            department="Плаванье",
+            allowed_teachers=[],
+            preferred_teachers=[],
+            feed=None,
+        )
+        == []
+    )
+
+    # With live PEFeed containing "Плавание"
+    feed = PEFeed(
+        generated_at_iso="2026-09-01T10:00:00+07:00",
+        regular_slots=[
+            PERegularSlot(
+                weekday="monday",
+                start_time="10:35",
+                end_time="12:10",
+                department="Плавание",
+                sport="Плавание",
+                teacher="Иванов И.И.",
+                location="Бассейн",
+            )
+        ],
+    )
+    assert (
+        validate_pe_settings(
+            department="плаванье",
+            allowed_teachers=[],
+            preferred_teachers=[],
+            feed=feed,
+        )
+        == []
+    )
+    assert (
+        validate_pe_settings(
+            department="Плаванье",
+            allowed_teachers=[],
+            preferred_teachers=[],
+            feed=feed,
+        )
+        == []
+    )
+    assert matches_pe_department("плаванье", "Плавание") is True
+    assert matches_pe_department("Плаванье", "Спортивное плавание") is True
+    matched = filter_regular_slots(
+        feed.regular_slots, PEConfig(enabled=True, department="Плаванье")
+    )
+    assert len(matched) == 1
+    assert matched[0].department == "Плавание"
+
+
+def test_zip_overlay_atomic_write_and_tmp_cleanup_on_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = tmp_path / "src" / "hello.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("original = 1\n", encoding="utf-8")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("StudyHub-main/src/hello.py", "updated = 2\n")
+
+    monkeypatch.setattr("studyhub.updater._find_git_executable", lambda: None)
+
+    # Simulate failure during os.replace -> original file intact and no leftover .tmp
+    real_replace = os.replace
+
+    def _fail_replace(src: Any, dst: Any) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr("studyhub.updater.os.replace", _fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        apply_github_update(
+            tmp_path,
+            repo="ta1ren-dev/StudyHub",
+            reinstall=False,
+            remote_sha="3333dddd",
+            zip_bytes=buf.getvalue(),
+        )
+    assert target.read_text(encoding="utf-8") == "original = 1\n"
+    assert list((tmp_path / "src").glob("*.tmp")) == []
+
+    # Normal atomic replace succeeds and leaves zero .tmp files
+    monkeypatch.setattr("studyhub.updater.os.replace", real_replace)
+    res = apply_github_update(
+        tmp_path,
+        repo="ta1ren-dev/StudyHub",
+        reinstall=False,
+        remote_sha="3333dddd",
+        zip_bytes=buf.getvalue(),
+    )
+    assert res.files_updated == 1
+    assert target.read_text(encoding="utf-8") == "updated = 2\n"
+    assert list(tmp_path.rglob("*.tmp")) == []
+
+
+def test_version_is_1_0_1_and_no_hardcoded_0_1_0() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    assert studyhub_version == "1.0.1"
+    pyproject_text = (repo_root / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'version = "1.0.1"' in pyproject_text
+    assert "0.1.0" not in (repo_root / "src" / "studyhub" / "ui" / "app.py").read_text(
+        encoding="utf-8"
+    )
+    assert "0.1.0" not in (repo_root / "src" / "studyhub" / "cli.py").read_text(
+        encoding="utf-8"
+    )

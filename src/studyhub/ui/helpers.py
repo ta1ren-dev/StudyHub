@@ -33,6 +33,7 @@ from studyhub.schedule.vk_pe_xlsx import (
     PEFeed,
     PETrackerState,
     matches_pe_department,
+    normalize_pe_department,
     save_pe_tracker,
 )
 from studyhub.scheduler import get_background_tasks_status
@@ -143,6 +144,21 @@ def format_missing_tkinter_message(
     return (
         "Не удалось запустить GUI StudyHub: отсутствует tkinter или customtkinter.\n"
         f"Проверь установку Python (компонент tcl/tk) и запусти {get_setup_script_hint(plat)}."
+    )
+
+
+def format_command_timeout_message(
+    timeout: int | float | None,
+    *,
+    action_label: str = "",
+) -> str:
+    """Build a clear Russian error message when a background CLI command exceeds its timeout."""
+    sec_part = f" ({int(timeout)} сек)" if timeout else ""
+    prefix = f"Операция «{action_label}»" if action_label else "Команда StudyHub"
+    return (
+        f"{prefix} не успела завершиться за отведённое время{sec_part} и была остановлена.\n"
+        "Обычно это бывает из-за медленного ответа Moodle/InTime или большого числа курсов.\n"
+        "Подробности смотри в state/studyhub.log (вкладка «Другое» → «Открыть папку логов»)."
     )
 
 _ENV_ACTIVE_LINE_RE = re.compile(r"^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -400,6 +416,7 @@ def run_hidden_command(
     *,
     cwd: Path,
     timeout: int = 180,
+    action_label: str = "",
 ) -> tuple[int, str]:
     """Run a subprocess hidden on Windows (CREATE_NO_WINDOW) -> (returncode, redacted_output)."""
     startupinfo = None
@@ -407,19 +424,24 @@ def run_hidden_command(
         startupinfo = subprocess.STARTUPINFO()
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startupinfo.wShowWindow = 0
-    proc = subprocess.run(
-        cmd,
-        cwd=str(cwd),
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        shell=False,
-        startupinfo=startupinfo,
-        creationflags=windows_no_window_flags(),
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            shell=False,
+            startupinfo=startupinfo,
+            creationflags=windows_no_window_flags(),
+        )
+    except subprocess.TimeoutExpired as exc:
+        return 124, format_command_timeout_message(
+            exc.timeout or timeout, action_label=action_label
+        )
     combined = "\n".join(p for p in (proc.stdout.strip(), proc.stderr.strip()) if p)
     return proc.returncode, redact_text(combined)
 
@@ -627,6 +649,8 @@ def validate_pe_settings(
         warnings.append("Не указано отделение (например: ЛФК, ОФП, СМГ, футбол).")
         return warnings
 
+    norm_dept = normalize_pe_department(dept)
+
     # 1. Validate department name
     if feed is not None and feed.regular_slots:
         matched_slots = [
@@ -640,10 +664,9 @@ def validate_pe_settings(
             pool = sorted(
                 {*KNOWN_PE_DEPARTMENTS, *(s.department for s in feed.regular_slots if s.department)}
             )
-            close = difflib.get_close_matches(
-                dept.lower(), [p.lower() for p in pool], n=3, cutoff=0.45
-            )
-            suggestions = [p for p in pool if p.lower() in close][:3]
+            norm_pool = [normalize_pe_department(p) for p in pool]
+            close = difflib.get_close_matches(norm_dept, norm_pool, n=3, cutoff=0.45)
+            suggestions = [p for p, np in zip(pool, norm_pool, strict=True) if np in close][:3]
             hint = f" Возможно: {', '.join(suggestions)}?" if suggestions else ""
             warnings.append(f"Отделение «{dept}» не найдено в расписании.{hint}")
             return warnings
@@ -685,10 +708,12 @@ def validate_pe_settings(
                         f"(доступны: {avail})."
                     )
     else:
-        known_low = [d.lower() for d in KNOWN_PE_DEPARTMENTS]
-        if not any(dept.lower() in k or k in dept.lower() for k in known_low):
-            close = difflib.get_close_matches(dept.lower(), known_low, n=3, cutoff=0.5)
-            suggestions = [d for d in KNOWN_PE_DEPARTMENTS if d.lower() in close][:3]
+        known_norm = [normalize_pe_department(d) for d in KNOWN_PE_DEPARTMENTS]
+        if not any(norm_dept in k or k in norm_dept for k in known_norm):
+            close = difflib.get_close_matches(norm_dept, known_norm, n=3, cutoff=0.5)
+            suggestions = [
+                d for d, kn in zip(KNOWN_PE_DEPARTMENTS, known_norm, strict=True) if kn in close
+            ][:3]
             if suggestions:
                 warnings.append(
                     f"Отделение «{dept}» похоже на опечатку — возможно: {', '.join(suggestions)}?"

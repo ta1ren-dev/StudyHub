@@ -165,7 +165,16 @@ _DEPT_SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
     ("северная ходьба", "ходьба", "с/х"),
     ("легкая атлетика", "лёгкая атлетика", "легк.атл", "л/а"),
     ("каратэ", "карате"),
+    ("плавание", "плаванье"),
 )
+
+_PE_DEPARTMENT_ALIASES: dict[str, str] = {
+    "плаванье": "плавание",
+    "бассеин": "бассейн",
+    "баксетбол": "баскетбол",
+    "карате": "каратэ",
+    "лечебная физкультура": "лфк",
+}
 
 
 class PEError(RuntimeError):
@@ -995,14 +1004,31 @@ def parse_pe_xlsx_bytes(
 # Filtering PEFeed per student PEConfig
 # ------------------------------------------------------------------------------
 
+def _fold_ru(text: str) -> str:
+    """Normalize whitespace, lowercase, and fold Russian 'ё' -> 'е'."""
+    return _norm_ws(text).lower().replace("ё", "е")
+
+
+def normalize_pe_department(dept: str) -> str:
+    """Normalize PE department query (case, whitespace, ё/е, and colloquial aliases)."""
+    folded = _fold_ru(dept)
+    if not folded:
+        return ""
+    return _PE_DEPARTMENT_ALIASES.get(folded, folded)
+
+
 def _expand_department_patterns(dept_query: str) -> list[str]:
-    q = _norm_ws(dept_query).lower()
-    if not q:
+    q_raw = _fold_ru(dept_query)
+    if not q_raw:
         return []
-    variants = [q]
+    q_norm = normalize_pe_department(dept_query)
+    variants = [q_norm]
+    if q_raw != q_norm:
+        variants.append(q_raw)
     for group in _DEPT_SYNONYM_GROUPS:
-        if any(term in q for term in group):
-            variants.extend(group)
+        folded_group = tuple(term.replace("ё", "е") for term in group)
+        if any(term in q_norm or term in q_raw for term in folded_group):
+            variants.extend(folded_group)
     return list(dict.fromkeys(variants))
 
 
@@ -1016,8 +1042,8 @@ def matches_pe_department(
     q = dept_query.strip()
     if not q:
         return True
-    low_hay = haystack.lower()
-    q_low = q.lower()
+    low_hay = _fold_ru(haystack)
+    q_low = normalize_pe_department(q)
 
     # Prevent plain "фитнес" from accidentally matching "групповые фитнес программы"
     if q_low == "фитнес" and "группов" in low_hay and "офп" not in low_hay:
@@ -1183,7 +1209,10 @@ class VKWallClient:
 
     def get_wall_posts(self, domain: str, *, count: int = 30) -> list[dict[str, Any]]:
         owns = self._external_client is None
-        client = self._external_client or httpx.Client(follow_redirects=True, timeout=self._timeout)
+        req_timeout = httpx.Timeout(self._timeout, connect=min(10.0, self._timeout))
+        client = self._external_client or httpx.Client(
+            follow_redirects=True, timeout=req_timeout
+        )
         try:
             resp = client.post(
                 VK_WALL_GET_URL,
@@ -1193,7 +1222,7 @@ class VKWallClient:
                     "count": str(count),
                     "v": VK_API_VERSION,
                 },
-                timeout=self._timeout,
+                timeout=req_timeout,
             )
             resp.raise_for_status()
             payload = resp.json()
@@ -1211,9 +1240,12 @@ class VKWallClient:
 
     def download_attachment(self, url: str) -> bytes:
         owns = self._external_client is None
-        client = self._external_client or httpx.Client(follow_redirects=True, timeout=60.0)
+        dl_timeout = httpx.Timeout(30.0, connect=10.0)
+        client = self._external_client or httpx.Client(
+            follow_redirects=True, timeout=dl_timeout
+        )
         try:
-            resp = client.get(url, timeout=60.0, follow_redirects=True)
+            resp = client.get(url, timeout=dl_timeout, follow_redirects=True)
             resp.raise_for_status()
             return resp.content
         except Exception as exc:
@@ -1364,9 +1396,10 @@ def fetch_pe_feed_from_url(
 ) -> PEFeed:
     """Download a prebuilt unfiltered PEFeed JSON (e.g. from GitHub Actions `pe-feed` branch)."""
     owns = client is None
-    hc = client or httpx.Client(follow_redirects=True, timeout=timeout_seconds)
+    req_timeout = httpx.Timeout(timeout_seconds, connect=min(10.0, timeout_seconds))
+    hc = client or httpx.Client(follow_redirects=True, timeout=req_timeout)
     try:
-        resp = hc.get(feed_url, timeout=timeout_seconds)
+        resp = hc.get(feed_url, timeout=req_timeout)
         resp.raise_for_status()
         return PEFeed.model_validate(resp.json())
     except Exception as exc:

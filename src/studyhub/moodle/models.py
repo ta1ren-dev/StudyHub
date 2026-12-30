@@ -94,11 +94,13 @@ class MoodleHashEntry(BaseModel):
     module_type: str
     filename: str
     local_rel_path: str
-    sha256: str
+    sha256: str = ""
     filesize: int = 0
     timemodified: int = 0
     last_synced_iso: str
     snapshot_file: str | None = None
+    fileurl: str | None = None
+    downloaded: bool = True
 
 
 class FileSyncEvent(BaseModel):

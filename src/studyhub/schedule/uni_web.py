@@ -416,6 +416,10 @@ class InTimeScheduleSource(BaseScheduleSource):
         date_from: date,
         date_to: date,
     ) -> dict[str, Any]:
+        req_timeout = httpx.Timeout(
+            self._config.request_timeout_seconds,
+            connect=min(10.0, self._config.request_timeout_seconds),
+        )
         response = client.get(
             str(self._config.api_url),
             params={
@@ -423,7 +427,7 @@ class InTimeScheduleSource(BaseScheduleSource):
                 "dateFrom": date_from.isoformat(),
                 "dateTo": date_to.isoformat(),
             },
-            timeout=self._config.request_timeout_seconds,
+            timeout=req_timeout,
         )
         response.raise_for_status()
         data = response.json()
@@ -433,7 +437,11 @@ class InTimeScheduleSource(BaseScheduleSource):
 
     def _fetch_live_payload(self, date_from: date, date_to: date) -> dict[str, Any]:
         owns_client = self._client is None
-        client = self._client or httpx.Client(follow_redirects=True)
+        req_timeout = httpx.Timeout(
+            self._config.request_timeout_seconds,
+            connect=min(10.0, self._config.request_timeout_seconds),
+        )
+        client = self._client or httpx.Client(follow_redirects=True, timeout=req_timeout)
         try:
             first = self._request_window(client, date_from, date_to)
             expected_days = (date_to - date_from).days + 1

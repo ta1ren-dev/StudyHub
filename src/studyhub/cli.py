@@ -699,6 +699,7 @@ def fetch_cmd(
                 preview_lines=bundle.config.bundler.manifest_preview_lines,
                 force=force,
                 dry_run=dry_run,
+                ensure_local_files=True,
             )
     except MoodleAPIError as exc:
         typer.secho(f"Moodle error: {redact_text(str(exc))}", fg=typer.colors.RED, err=True)

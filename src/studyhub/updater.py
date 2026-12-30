@@ -169,9 +169,10 @@ def check_github_update(
     }
 
     owns = client is None
-    hc = client or httpx.Client(follow_redirects=True, timeout=timeout_seconds)
+    req_timeout = httpx.Timeout(timeout_seconds, connect=min(10.0, timeout_seconds))
+    hc = client or httpx.Client(follow_redirects=True, timeout=req_timeout)
     try:
-        resp = hc.get(api_url, headers=headers, timeout=timeout_seconds)
+        resp = hc.get(api_url, headers=headers, timeout=req_timeout)
         resp.raise_for_status()
         data = resp.json()
     except Exception as exc:
@@ -244,6 +245,23 @@ def _reinstall_editable_package(root_dir: Path) -> None:
         raise UpdateError(f"pip install -e . failed: {redact_text(combined.strip()[:400])}")
 
 
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
+    """Write bytes to a same-directory temporary file and atomically replace dest."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest.with_name(f".{dest.name}.tmp")
+    try:
+        with tmp_path.open("wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, dest)
+    except Exception:
+        if tmp_path.exists():
+            with contextlib.suppress(OSError):
+                tmp_path.unlink()
+        raise
+
+
 def _extract_safe_zip_overlay(zip_bytes: bytes, root_dir: Path) -> int:
     """Extract GitHub branch ZIP over root_dir while strictly skipping protected user files."""
     resolved_root = root_dir.resolve()
@@ -267,8 +285,7 @@ def _extract_safe_zip_overlay(zip_bytes: bytes, root_dir: Path) -> int:
             except ValueError:
                 continue
 
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(zf.read(info.filename))
+            _atomic_write_bytes(dest, zf.read(info.filename))
             if (
                 rel_path.parts
                 and rel_path.parts[0].lower() == "scripts"
@@ -325,9 +342,10 @@ def apply_github_update(
     if archive_bytes is None:
         zip_url = f"https://github.com/{clean_repo}/archive/refs/heads/{branch}.zip"
         owns = client is None
-        hc = client or httpx.Client(follow_redirects=True, timeout=60.0)
+        dl_timeout = httpx.Timeout(60.0, connect=10.0)
+        hc = client or httpx.Client(follow_redirects=True, timeout=dl_timeout)
         try:
-            resp = hc.get(zip_url, headers={"User-Agent": "StudyHub-Updater"}, timeout=60.0)
+            resp = hc.get(zip_url, headers={"User-Agent": "StudyHub-Updater"}, timeout=dl_timeout)
             resp.raise_for_status()
             archive_bytes = resp.content
         except Exception as exc:
