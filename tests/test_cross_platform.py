@@ -726,6 +726,7 @@ def test_updater_protects_posix_launchers_chmods_scripts_and_uses_os_setup_hint(
         stdout = ""
         stderr = "PermissionError: file is being used by another process"
 
+    monkeypatch.setattr("studyhub.updater._find_git_executable", lambda: None)
     monkeypatch.setattr("studyhub.updater._run_hidden", lambda *a, **kw: _LockedProc())
     for plat, expected_hint in (
         ("win32", r"scripts\setup.bat"),
