@@ -1,18 +1,828 @@
 {
-  "generated_at_iso": "2026-12-30T17:54:52.300735+07:00",
+  "generated_at_iso": "2026-12-31T15:11:09.484604+07:00",
   "vk_group_domain": "sportclubtsu",
   "regular_sha256": null,
   "regular_source_name": null,
   "regular_slots": [],
-  "extra_sha256": "1a338068e743a6db3c823e7caf17bfae304edc0719077717a0d434677fbe8640",
-  "extra_source_name": "Дополнительные занятия.xlsx",
-  "extra_date_from": "2027-01-11",
+  "extra_sha256": "7c9d18116b0f029efe6ba341061ef4e6cf373f5e5dddcb17b01139bc023f5201",
+  "extra_source_name": "Расписание дополнительных занятий.xlsx",
+  "extra_date_from": "2026-12-21",
   "extra_date_to": "2027-01-22",
-  "extra_announcement": "Уважаемые студенты!\nПрием преподавателей кафедры физической культуры в зимнию сессию проходят с 10.30 до 12.30 в С/К ТГУ в 02 ауд. 12, 15, 19, 22 января",
+  "extra_announcement": "Уважаемые студенты!\nПрием преподавателей кафедры физической культуры в зимнию сессию проходят с 11.00 до 13.00 в С/К ТГУ 22 и 25 декабря 12, 15, 19, 22 января",
   "extra_slots": [
     {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Землякова З.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шабелин О.Д",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №341",
+      "teacher": "Соловьева А.Л",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Шаврин В.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Пронькин А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Головко Г.И",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Головко Г.И",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Крупицкая О.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Конькова С.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Кононова А.П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Шелгачева А.М",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шаповалов И.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Соловьева А.Л",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Белоусова В,А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Пронькин А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Радаева С.В",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Головко Г.И",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Вигуль В.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Конькова С.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-21",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Кононова А.П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Гусева Е.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Троицкая Л.П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Шевченко В.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Ли А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Неупокоев С.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Иноземцева Т.А",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Иноземцева Т.А",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Фомкина А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Колпашникова ВС",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "12:30",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Крупицкая О.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Иноземцева Е.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шаповалов И.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Соловьева А.Л",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Рыжов Р.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Неупокоев С.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Радаева С.В",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Иноземцева Т.А",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Докукина О.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Конькова С.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-22",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Колпашникова ВС",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Шелгачева А.М",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Крупицкая О.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №341",
+      "teacher": "Шевченко В.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Ежова Г.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Пронькин А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Амандуллаев А.О",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Амандуллаев А.О",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Вигуль В.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Конькова С.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Кононова А.П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Гусева Е.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Троицкая Л. П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Дробышева С. А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Белоусова В.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Пронькин А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Амандуллаев А.О",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Амандуллаев А.О",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Докукина О.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Конькова С.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-23",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Кононова А.П",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "08:45",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Землякова З.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шабелин О.Д",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Дробышева С. А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Ли А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Неупокоев С.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Головко Г.И",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Головко Г.И",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Докукина О. В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Фомкина А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Колпашникова ВС",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Нижегородцева А.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шаповалов И.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Лим М.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Рыжов Р.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Неупокоев С.Н",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Радаева С.В",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Головко Г.И",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Докукина О. В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Фомкина А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-24",
+      "start_time": "14:45",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Колпашникова ВС",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Групповые фитнес прогр. в том числе хип-хоп)",
+      "location": "С/к ТГУ зал №111",
+      "teacher": "Нижегородцева А.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Игровые виды (футбол, баксетбол, волейбол)",
+      "location": "С/к ТГУ зал №216",
+      "teacher": "Шаповалов И.И",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ЛФК",
+      "location": "С/к ТГУ зал №214",
+      "teacher": "Дробышева С. А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а)",
+      "location": "6 корпус",
+      "teacher": "Ежова Г.С",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Пауэртренинг",
+      "location": "С/к Атлет",
+      "teacher": "Пронькин А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ девушки",
+      "location": "С/к ТГУ зал №015",
+      "teacher": "Радаева С.В",
+      "gender": "девушки"
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "СМГ юноши",
+      "location": "С/к ТГУ зал №125",
+      "teacher": "Радаева С.В",
+      "gender": "юноши"
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "Фитнес",
+      "location": "С/к ТГУ зал №09",
+      "teacher": "Докукина О.В",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "освобожденные",
+      "location": "С/к ТГУ зал 05",
+      "teacher": "Фомкина А.А",
+      "gender": null
+    },
+    {
+      "date": "2026-12-25",
+      "start_time": "10:30",
+      "end_time": null,
+      "specialization": "плавание",
+      "location": "бассейн ТГУ",
+      "teacher": "Кононова А.П",
+      "gender": null
+    },
+    {
       "date": "2027-01-11",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -21,7 +831,7 @@
     },
     {
       "date": "2027-01-11",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -30,7 +840,7 @@
     },
     {
       "date": "2027-01-11",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -39,7 +849,7 @@
     },
     {
       "date": "2027-01-11",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -48,7 +858,7 @@
     },
     {
       "date": "2027-01-12",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -57,7 +867,7 @@
     },
     {
       "date": "2027-01-12",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -66,7 +876,7 @@
     },
     {
       "date": "2027-01-12",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -75,7 +885,7 @@
     },
     {
       "date": "2027-01-12",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -84,7 +894,7 @@
     },
     {
       "date": "2027-01-13",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -93,7 +903,7 @@
     },
     {
       "date": "2027-01-13",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -102,7 +912,7 @@
     },
     {
       "date": "2027-01-13",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -111,7 +921,7 @@
     },
     {
       "date": "2027-01-13",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -120,7 +930,7 @@
     },
     {
       "date": "2027-01-14",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -129,7 +939,7 @@
     },
     {
       "date": "2027-01-14",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -138,7 +948,7 @@
     },
     {
       "date": "2027-01-14",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -147,7 +957,7 @@
     },
     {
       "date": "2027-01-14",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -156,7 +966,7 @@
     },
     {
       "date": "2027-01-15",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -165,7 +975,7 @@
     },
     {
       "date": "2027-01-15",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -174,7 +984,7 @@
     },
     {
       "date": "2027-01-15",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -183,7 +993,7 @@
     },
     {
       "date": "2027-01-15",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -192,7 +1002,7 @@
     },
     {
       "date": "2027-01-18",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -201,7 +1011,7 @@
     },
     {
       "date": "2027-01-18",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -210,7 +1020,7 @@
     },
     {
       "date": "2027-01-18",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -219,7 +1029,7 @@
     },
     {
       "date": "2027-01-18",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -228,7 +1038,7 @@
     },
     {
       "date": "2027-01-19",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -237,7 +1047,7 @@
     },
     {
       "date": "2027-01-19",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -246,7 +1056,7 @@
     },
     {
       "date": "2027-01-19",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -255,7 +1065,7 @@
     },
     {
       "date": "2027-01-19",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -264,7 +1074,7 @@
     },
     {
       "date": "2027-01-20",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -273,7 +1083,7 @@
     },
     {
       "date": "2027-01-20",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -282,7 +1092,7 @@
     },
     {
       "date": "2027-01-20",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -291,7 +1101,7 @@
     },
     {
       "date": "2027-01-20",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -300,7 +1110,7 @@
     },
     {
       "date": "2027-01-21",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -309,7 +1119,7 @@
     },
     {
       "date": "2027-01-21",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -318,7 +1128,7 @@
     },
     {
       "date": "2027-01-21",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -327,7 +1137,7 @@
     },
     {
       "date": "2027-01-21",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -336,7 +1146,7 @@
     },
     {
       "date": "2027-01-22",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ЛФК",
       "location": "С/к ТГУ зал №111",
@@ -345,7 +1155,7 @@
     },
     {
       "date": "2027-01-22",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "ОФП (в том числе ушу, каратэ, лыжи, с/х, л/а, игровые виды, групповые фитнес прогр, хип-хоп, пауэртренинг, плавание)",
       "location": "С/к ТГУ зал №216",
@@ -354,7 +1164,7 @@
     },
     {
       "date": "2027-01-22",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "СМГ (юн. и две.)",
       "location": "С/к ТГУ зал №015",
@@ -363,7 +1173,7 @@
     },
     {
       "date": "2027-01-22",
-      "start_time": "09:00",
+      "start_time": "10:30",
       "end_time": null,
       "specialization": "освобожденные",
       "location": "С/к ТГУ зал 05",
@@ -372,6 +1182,13 @@
     }
   ],
   "text_posts": [
+    {
+      "post_id": 11958,
+      "date_ts": 1798702915,
+      "text": "Дорогие друзья, с наступающим Новым годом, здоровья вам, благополучия, счастья, успехов во всех ваших начинаниях, пусть в новом году сбудутся все ваши желания",
+      "url": "https://vk.com/sportclubtsu?w=wall-89814079_11958",
+      "has_photo": true
+    },
     {
       "post_id": 11952,
       "date_ts": 1798441319,
