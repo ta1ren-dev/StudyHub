@@ -1,5 +1,5 @@
 {
-  "generated_at_iso": "2026-12-31T15:11:09.484604+07:00",
+  "generated_at_iso": "2027-01-01T15:39:34.429316+07:00",
   "vk_group_domain": "sportclubtsu",
   "regular_sha256": null,
   "regular_source_name": null,
@@ -1182,6 +1182,13 @@
     }
   ],
   "text_posts": [
+    {
+      "post_id": 11961,
+      "date_ts": 1798782615,
+      "text": "Сегодня, Новогодний праздничный забег по Университетскому проспекту .",
+      "url": "https://vk.com/sportclubtsu?w=wall-89814079_11961",
+      "has_photo": true
+    },
     {
       "post_id": 11958,
       "date_ts": 1798702915,
